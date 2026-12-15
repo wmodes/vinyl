@@ -1,9 +1,6 @@
 // Define your Spotify API endpoint for search
 const spotifySearchEndpoint = 'https://api.spotify.com/v1/search';
 const spotifyAlbumEndpoint = 'https://api.spotify.com/v1/albums/';
-const spotifyTokenEndpoint = 'https://accounts.spotify.com/api/token';
-const redirectUri = 'https://wmodes.github.io/webexperiments/spotify/app.html'; // Your redirect uri
-const clientId = '873252498aa44a53a6e33c34d8b391b9'; // Your client id
 
 // Global variables to track playlist and current song index
 let albumImageURL = '';
@@ -53,137 +50,70 @@ let effects = {
 }
 
 //
-// Access Token
+// Sign-in
 //
 
-// Create a global variable to store the access token info
-const accessToken = {
-  token: '',
-  expires: 0,
-  received: 0,
-};
-
-// Define the $.urlParam function to extract query parameters
-$.urlParam = function(name){
-  var results = new RegExp('[\?&#]' + name + '=([^&#]*)').exec(window.location.href);
-  if (results==null) {
-     return null;
-  }
-  return decodeURI(results[1]) || 0;
-}
-
-// Function to parse the URL and extract the access_token
-function getAccessTokenFromURL(url) {
-  const tokenIndex = url.indexOf('#access_token=');
-  if (tokenIndex !== -1) {
-    // Token found in the URL
-    const tokenStart = tokenIndex + 14; // Length of '#access_token='
-    const tokenEnd = url.indexOf('&', tokenStart);
-    if (tokenEnd !== -1) {
-      accessToken.token = url.substring(tokenStart, tokenEnd);
-      accessToken.expires = parseInt($.urlParam('expires_in')); // Parse expiration time
-      accessToken.received = new Date().getTime(); // Record the time received
-    }
-  }
-  return accessToken.token; // Return the extracted token
-}
-
-// Get the access_token from the URL and record its info
-const tokenFromURL = getAccessTokenFromURL(window.location.href);
-
-if (tokenFromURL) {
-  // The access_token is available, you can use it in your app now
-  console.log("Access Token:", accessToken.token);
-  console.log("Expires in:", accessToken.expires, "seconds");
-  console.log("Received at:", new Date(accessToken.received).toLocaleString());
-} else {
-  console.log("Access Token not found in the URL.");
-}
-
-// get parameters
-$.urlParam = function(name){
-    var results = new RegExp('[\?&#]' + name + '=([^&#]*)').exec(window.location.href);
-    if (results==null) {
-       return null;
-    }
-    return decodeURI(results[1]) || 0;
-}
-
-// Function to check if the access token is expired and renew it if needed
-function checkAndRenewAccessToken(accessToken) {
-  const currentTime = new Date().getTime();
-  const tokenReceivedTime = accessToken.received;
-  const tokenExpiration = accessToken.expires * 1000; // Convert seconds to milliseconds
-
-  // Check if the current time is greater than the token's received time + expiration time
-  if (currentTime > tokenReceivedTime + tokenExpiration) {
-    // Access token is expired, renew it
-    renewAccessTokenSilently();
-    return true; // Token was expired and is being renewed
-  }
-
-  return false; // Token is still valid
-}
-
-// Add an event listener to receive messages from the iframe when it loads
-const silentRefreshIframe = document.getElementById('silent-refresh-iframe');
-
-function renewAccessTokenSilently() {
-  // Construct the authorization URL for silent refresh
-  const authorizationUrl = `https://accounts.spotify.com/authorize?response_type=token&client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&prompt=none`;
-
-  // Set the iframe's source to the authorization URL
-  silentRefreshIframe.src = authorizationUrl;
-}
-
-silentRefreshIframe.addEventListener('load', function () {
-  // Check the URL of the iframe to determine the response
-  // Doesn't work because of CORS
-  const iframeUrl = silentRefreshIframe.contentWindow.location.href;
-
-  // // Instead, we use the postMessage API to send a message to the iframe
-  // // and receive the response
-  // silentRefreshIframe.contentWindow.postMessage('get-url', 'https://wmodes.github.io');
-
-  // Handle the response (e.g., extract tokens and update the session)
-  handleSilentRefreshResponse(iframeUrl);
+// Signs in with Spotify (PKCE) and keeps the access token fresh; see js/spotify-authenticator.js.
+const spotifyAuth = new SpotifyAuthenticator({
+  clientId: VINYL_CONFIG.spotifyClientId,
+  scopes: VINYL_CONFIG.spotifyScopes,
+  redirectUri: SpotifyAuthenticator.pageUrl(VINYL_CONFIG.redirectPage, window.location.href),
+  refreshMarginSeconds: VINYL_CONFIG.tokenRefreshMarginSeconds,
 });
 
-// Function to handle the response from the silent refresh iframe
-function handleSilentRefreshResponse(iframeUrl) {
-  console
-  // Parse the access token from the iframe URL and update the existing accessToken object
-  const newAccessToken = getAccessTokenFromURL(iframeUrl);
-  // Rewrite the iframe URL to the original URL
-  // window.location.href = iframeUrl;
-
-  // Check if a new access token was received successfully
-  if (newAccessToken) {
-    // You can also perform any other necessary actions with the new token here
-    // For example, update the user's session or make authenticated requests
-  } else {
-    // Handle the case where the silent refresh did not result in a new token
-    console.log('Silent refresh did not return a new access token.');
-  }
+/** Send the visitor to the page with the "Log in with Spotify" button. */
+function goToLoginPage() {
+  window.location.assign(SpotifyAuthenticator.pageUrl(VINYL_CONFIG.loginPage, window.location.href));
 }
+
+/**
+ * A valid access token, or null after sending the visitor to sign in again.
+ *
+ * @returns {Promise<string|null>}
+ */
+async function getAccessTokenOrLogin() {
+  const token = await spotifyAuth.getAccessToken();
+  if (token === null) {
+    goToLoginPage();
+  }
+  return token;
+}
+
+// On load: finish a sign-in if Spotify just sent us back here, then tidy the address bar
+// (the one-time code must not stay in it). Without tokens, go to the sign-in page.
+(async () => {
+  const result = await spotifyAuth.completeLogin(window.location.href);
+  if (result !== SpotifyAuthenticator.LOGIN.NONE) {
+    window.history.replaceState(null, '', SpotifyAuthenticator.pageUrl(VINYL_CONFIG.redirectPage, window.location.href));
+  }
+  if (!spotifyAuth.isSignedIn()) {
+    goToLoginPage();
+  }
+})();
 
 //
 // Search
 //
 
-function searchSpotify(query) {
+async function searchSpotify(query) {
+
+  const token = await getAccessTokenOrLogin();
+  if (token === null) {
+    return;
+  }
 
   // Set up the parameters for the search request
   const params = {
     q: query,
     type: 'album,artist', // You can specify 'album', 'artist', or both
+    limit: VINYL_CONFIG.searchResultLimit,
   };
 
   // Make an AJAX request to the Spotify API
   $.ajax({
     url: spotifySearchEndpoint,
     headers: {
-      'Authorization': `Bearer ${accessToken.token}`,
+      'Authorization': `Bearer ${token}`,
     },
     data: params,
     success: function (response) {
@@ -425,7 +355,12 @@ function updateThrowbacks() {
 //
 
 // Function to play an album by its Spotify ID
-function playAlbum(albumId, albumName, albumArtist, albumImageURL) {
+async function playAlbum(albumId, albumName, albumArtist, albumImageURL) {
+  const token = await getAccessTokenOrLogin();
+  if (token === null) {
+    return;
+  }
+
   // Clear the playlist to start with an empty queue
   playlist = [];
 
@@ -439,7 +374,7 @@ function playAlbum(albumId, albumName, albumArtist, albumImageURL) {
   $.ajax({
     url: albumTracksUrl,
     headers: {
-      'Authorization': `Bearer ${accessToken.token}`,
+      'Authorization': `Bearer ${token}`,
     },
     success: function (response) {
       // Handle the successful response here and store the album image URL

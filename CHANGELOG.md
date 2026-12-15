@@ -4,10 +4,33 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### To do
-- Rewrite sign-in to Spotify's authorization code with PKCE flow (implicit grant was switched off on 2025-11-27).
-- Point the redirect URIs at modes.io and github.io, and register them in the Spotify developer dashboard.
-- Remove or add the missing `js/config.js`.
+## [v1.1] - 2026-12-14
+
+### Fixed
+- Spotify sign-in works again: it uses the authorization code with PKCE flow (Spotify switched off
+  the implicit grant in 2025). The app keeps the visitor signed in, refreshes the access token
+  shortly before it expires, and sends the visitor to sign in again when Spotify ends the sign-in.
+- Search asks for 10 albums, Spotify's maximum since February 2026 (its default fell to 5).
+- `js/config.js`, which index.html already loaded, now exists.
+
+### Changed
+- One sign-in class, `SpotifyAuthenticator` (`js/spotify-authenticator.js`), replaces the two
+  separate copies of sign-in code in `js/auth.js` and `js/app.js`.
+- Settings live in `js/config.js` and are checked when loaded; the redirect address is worked out
+  from where the app is served, so modes.io, github.io and 127.0.0.1 all work.
+- New Spotify app (client ID); the 2023 app is no longer used.
+
+### Removed
+- The implicit-grant token parsing and the hidden silent-refresh iframe.
+
+### Tests
+- `tests/spotify-authenticator.test.cjs` (24 tests). Mutation run: 24 one-line mutations, all killed
+  except one equivalent mutant (dropping the "no stored state" check: the stored-verifier check that
+  follows fails in exactly the same cases, as both are stored together).
+
+### Known issues
+- Albums with more than 20 tracks play only the first 20 (the album request uses Spotify's default page size).
+- app.html loads `node_modules/spotify-web-api-js`, which is not in the repo and not used (a harmless 404).
 
 ## [v1.0] - 2026-12-14
 
@@ -21,4 +44,5 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.1]: https://github.com/wmodes/vinyl/releases/tag/v1.1
 [v1.0]: https://github.com/wmodes/vinyl/releases/tag/v1.0
