@@ -47,7 +47,7 @@ It is a static site with no server: everything runs in the browser.
 
     node --test 'tests/*.test.cjs'
 
-runs the tests for `SpotifyAuthenticator` (Node 20 or later; no dependencies). To try the app
+runs the tests, one file per class (Node 22 or later; no dependencies). To try the app
 locally, serve the folder on the loopback address and open http://127.0.0.1:8000/ :
 
     python3 -m http.server 8000 --bind 127.0.0.1

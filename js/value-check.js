@@ -1,0 +1,93 @@
+/**
+ * ValueCheck: the one shared check for values handed to a class.
+ *
+ * Every public constructor and method checks what it receives against its own spec, through
+ * these functions, so the rule is the same everywhere: a bad value gets the agreed fallback and
+ * a warning naming the setting (never the value, which may come from the listener's data), or,
+ * with `strict`, a TypeError (for tests and dev tools).
+ *
+ * Usable in the browser as a plain script (defines the global ValueCheck) and in Node for tests
+ * (module.exports). Other classes look it up as the global ValueCheck when called.
+ */
+class ValueCheck {
+  /**
+   * A whole number within a range.
+   *
+   * @param {*} value The value to check.
+   * @param {object} spec
+   * @param {string} spec.name What the value is, for the warning.
+   * @param {number} spec.min Smallest allowed.
+   * @param {number} spec.max Largest allowed.
+   * @param {number} spec.fallback Used when the value is bad.
+   * @param {boolean} [spec.strict=false] Raise instead of falling back.
+   * @returns {number}
+   */
+  static wholeNumber(value, { name, min, max, fallback, strict = false }) {
+    if (Number.isInteger(value) && value >= min && value <= max) {
+      return value;
+    }
+    return ValueCheck.reject(`${name} must be a whole number from ${min} to ${max}`, fallback, strict);
+  }
+
+  /**
+   * A number within a range (fractions allowed).
+   *
+   * @param {*} value
+   * @param {{name: string, min: number, max: number, fallback: number, strict?: boolean}} spec
+   * @returns {number}
+   */
+  static number(value, { name, min, max, fallback, strict = false }) {
+    if (Number.isFinite(value) && value >= min && value <= max) {
+      return value;
+    }
+    return ValueCheck.reject(`${name} must be a number from ${min} to ${max}`, fallback, strict);
+  }
+
+  /**
+   * Text that is not empty.
+   *
+   * @param {*} value
+   * @param {{name: string, fallback: string, strict?: boolean}} spec
+   * @returns {string}
+   */
+  static text(value, { name, fallback, strict = false }) {
+    if (typeof value === 'string' && value.trim() !== '') {
+      return value;
+    }
+    return ValueCheck.reject(`${name} must be text`, fallback, strict);
+  }
+
+  /**
+   * A function.
+   *
+   * @param {*} value
+   * @param {{name: string, fallback: Function, strict?: boolean}} spec
+   * @returns {Function}
+   */
+  static func(value, { name, fallback, strict = false }) {
+    if (typeof value === 'function') {
+      return value;
+    }
+    return ValueCheck.reject(`${name} must be a function`, fallback, strict);
+  }
+
+  /**
+   * Report a bad value: raise when strict, otherwise warn and hand back the fallback.
+   *
+   * @param {string} message What was expected.
+   * @param {*} fallback
+   * @param {boolean} strict
+   * @returns {*} The fallback.
+   */
+  static reject(message, fallback, strict) {
+    if (strict) {
+      throw new TypeError(message);
+    }
+    console.warn(`${message}; using the default.`);
+    return fallback;
+  }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = ValueCheck;
+}

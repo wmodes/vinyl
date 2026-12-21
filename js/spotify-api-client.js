@@ -1,0 +1,226 @@
+/**
+ * SpotifyApiClient: sends the Spotify Web API requests the turntable needs.
+ *
+ * Each request gets a fresh access token from the function it is handed. A request that fails
+ * is logged as a warning (status and endpoint only, never the listener's data) and reported to
+ * the caller as a failure; it never throws, unless `strict` is on.
+ *
+ * Spotify's player commands answer 200 with a short text that is not JSON (their docs say no
+ * body at all), so replies are read as JSON only when they are JSON.
+ *
+ * Usable in the browser as a plain script (defines the global SpotifyApiClient) and in Node for
+ * tests (module.exports). Needs the global ValueCheck.
+ */
+class SpotifyApiClient {
+  /** Spotify's Web API root. */
+  static API_URL = 'https://api.spotify.com/v1';
+
+  /** A Spotify ID: 22 letters and digits. */
+  static ID_PATTERN = /^[A-Za-z0-9]{22}$/;
+
+  /**
+   * @param {object} options
+   * @param {Function} options.getAccessToken Returns a promise of a token, or of null when the
+   *   listener must sign in again.
+   * @param {Function} [options.onSignedOut] Called when there is no token.
+   * @param {Function} [options.fetchFn] fetch(), injectable for tests.
+   * @param {boolean} [options.strict=false] Raise on failures instead of warning.
+   */
+  constructor({
+    getAccessToken,
+    onSignedOut = () => {},
+    fetchFn = (...args) => globalThis.fetch(...args),
+    strict = false,
+  }) {
+    this.strict = strict;
+    this.getAccessToken = ValueCheck.func(getAccessToken, {
+      name: 'SpotifyApiClient getAccessToken', fallback: async () => null, strict,
+    });
+    this.onSignedOut = ValueCheck.func(onSignedOut, {
+      name: 'SpotifyApiClient onSignedOut', fallback: () => {}, strict,
+    });
+    this.fetchFn = ValueCheck.func(fetchFn, {
+      name: 'SpotifyApiClient fetchFn', fallback: (...args) => globalThis.fetch(...args), strict,
+    });
+  }
+
+  /**
+   * The album's track URIs in album order, following Spotify's pages.
+   *
+   * @param {string} albumId A Spotify album ID.
+   * @returns {Promise<string[]>} Empty on failure.
+   */
+  async getAlbumTrackUris(albumId) {
+    if (!this.isId(albumId, 'album ID')) {
+      return [];
+    }
+    const uris = [];
+    let path = `/albums/${albumId}/tracks?limit=50`;
+    while (path) {
+      const reply = await this.request('GET', path);
+      if (!reply.ok || !reply.data || !Array.isArray(reply.data.items)) {
+        return [];
+      }
+      uris.push(...reply.data.items.map((item) => item.uri));
+      path = reply.data.next ? reply.data.next.replace(SpotifyApiClient.API_URL, '') : null;
+    }
+    return uris;
+  }
+
+  /**
+   * The listener's current playback, on whatever device.
+   *
+   * @returns {Promise<object|null>} Spotify's playback state, or null when nothing is playing
+   *   anywhere or the request failed.
+   */
+  async getPlaybackState() {
+    const reply = await this.request('GET', '/me/player');
+    return reply.ok ? reply.data : null;
+  }
+
+  /**
+   * Make a device the one that plays, without starting playback.
+   *
+   * @param {string} deviceId
+   * @returns {Promise<boolean>} Whether Spotify accepted.
+   */
+  async transferPlayback(deviceId) {
+    if (!this.isDeviceId(deviceId)) {
+      return false;
+    }
+    const reply = await this.request('PUT', '/me/player', { device_ids: [deviceId], play: false });
+    return reply.ok;
+  }
+
+  /**
+   * Set shuffle and repeat on a device.
+   *
+   * @param {PlaybackSettings} settings
+   * @param {string} deviceId
+   * @returns {Promise<boolean>} Whether Spotify accepted both. Spotify may accept and still not
+   *   apply them; check the device's state to be sure.
+   */
+  async applySettings(settings, deviceId) {
+    if (!this.isDeviceId(deviceId)) {
+      return false;
+    }
+    const device = encodeURIComponent(deviceId);
+    const shuffle = await this.request('PUT', `/me/player/shuffle?state=${settings.shuffle}&device_id=${device}`);
+    const repeat = await this.request('PUT', `/me/player/repeat?state=${settings.repeat}&device_id=${device}`);
+    return shuffle.ok && repeat.ok;
+  }
+
+  /**
+   * Play an album on a device from its first track.
+   *
+   * @param {string} albumId
+   * @param {string} deviceId
+   * @returns {Promise<boolean>} Whether Spotify accepted.
+   */
+  async playAlbum(albumId, deviceId) {
+    if (!this.isId(albumId, 'album ID') || !this.isDeviceId(deviceId)) {
+      return false;
+    }
+    const reply = await this.request('PUT', `/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
+      context_uri: `spotify:album:${albumId}`,
+      offset: { position: 0 },
+      position_ms: 0,
+    });
+    return reply.ok;
+  }
+
+  /**
+   * Send one request.
+   *
+   * @param {string} method HTTP method.
+   * @param {string} path Path under the API root, with any query.
+   * @param {object} [body] JSON body.
+   * @returns {Promise<{ok: boolean, status: number, data: (object|null)}>} status 0 when the
+   *   request could not be sent or there was no token.
+   */
+  async request(method, path, body) {
+    const endpoint = `${method} ${path.split('?')[0]}`;
+    const token = await this.getAccessToken();
+    if (token === null) {
+      this.onSignedOut();
+      return this.failure(`Spotify ${endpoint}: not signed in`, 0);
+    }
+    let response;
+    try {
+      response = await this.fetchFn(SpotifyApiClient.API_URL + path, {
+        method,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+    } catch (err) {
+      return this.failure(`Spotify ${endpoint} could not be sent`, 0);
+    }
+    if (!response.ok) {
+      return this.failure(`Spotify ${endpoint} failed: ${response.status}`, response.status);
+    }
+    return { ok: true, status: response.status, data: SpotifyApiClient.parseJson(await response.text()) };
+  }
+
+  /**
+   * Report a failed request: warn (or raise when strict) and describe it.
+   *
+   * @param {string} message
+   * @param {number} status
+   * @returns {{ok: false, status: number, data: null}}
+   */
+  failure(message, status) {
+    if (this.strict) {
+      throw new Error(message);
+    }
+    console.warn(message);
+    return { ok: false, status, data: null };
+  }
+
+  /**
+   * Check a Spotify ID, warning (or raising when strict) when it is not one.
+   *
+   * @param {*} id
+   * @param {string} name What the ID is, for the warning.
+   * @returns {boolean}
+   */
+  isId(id, name) {
+    if (typeof id === 'string' && SpotifyApiClient.ID_PATTERN.test(id)) {
+      return true;
+    }
+    ValueCheck.reject(`SpotifyApiClient: ${name} must be a Spotify ID`, false, this.strict);
+    return false;
+  }
+
+  /**
+   * Check a device ID (Spotify does not document their form: any text that is not empty).
+   *
+   * @param {*} deviceId
+   * @returns {boolean}
+   */
+  isDeviceId(deviceId) {
+    return ValueCheck.text(deviceId, {
+      name: 'SpotifyApiClient device ID', fallback: null, strict: this.strict,
+    }) !== null;
+  }
+
+  /**
+   * A reply body as JSON, or null when it is empty or not JSON.
+   *
+   * @param {string} text
+   * @returns {object|null}
+   */
+  static parseJson(text) {
+    if (!text) {
+      return null;
+    }
+    try {
+      return JSON.parse(text);
+    } catch (err) {
+      return null;
+    }
+  }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = SpotifyApiClient;
+}

@@ -8,6 +8,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `experiments/playback-sdk.html`: a standalone test page for the Spotify Web Playback SDK (does it
   connect on the Personal tier, can it play an album in order and stop at its end, how precise is
   its position). It turns shuffle and repeat off for the album and puts the listener's own back after.
+- Player classes for the coming switch from the Spotify embed to the Web Playback SDK (not yet used
+  by the app): `SpotifyPlaybackDevice` (the page as a Spotify player), `SpotifyApiClient` (the Web API
+  requests the player needs), `AlbumEndGuard` (stops at the album's end, before Spotify's Autoplay),
+  `PlaybackSettings` and `PlaybackSettingsKeeper` (set the listener's shuffle and repeat aside for an
+  album and put them back, confirmed), and `ValueCheck` (the shared check for values handed to a class).
+
+### Tests
+- One test file per new class (74 tests). Mutation run: 51 one-line mutations, all killed except four
+  equivalent mutants: dropping `reply.ok` in `getAlbumTrackUris` and `getPlaybackState` (a failed reply
+  always has no data), the empty-text check in `parseJson` (`JSON.parse('')` throws and is caught the
+  same way), and the null check in `PlaybackSettingsKeeper.remember` (saving null over nothing leaves
+  nothing saved).
 
 ## [v1.1] - 2026-12-14
 
