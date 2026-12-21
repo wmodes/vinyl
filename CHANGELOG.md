@@ -14,6 +14,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `PlaybackSettings` and `PlaybackSettingsKeeper` (set the listener's shuffle and repeat aside for an
   album and put them back, confirmed), and `ValueCheck` (the shared check for values handed to a class).
 
+### Changed
+- `audio/` holds only the sounds the app plays, with plain names; the original recordings (and
+  Audition's peak files) moved to `audio/sources/`.
+- New needle lift: richwise's "record deck needle up" (453180) with a slow fade-in. The old
+  `needle-lift.wav` was a 28 ms click from the InspectorJ on/off recording; it is kept in
+  `audio/sources/` as `needle-click-inspectorj.wav`.
+
+### Fixed
+- The crackle exists again: `audio/crackle.wav` (owlstorm's crackle loop, 371583). The app asked for
+  `audio/crackle.wav`, which had never been committed, so no crackle played.
+
 ### Tests
 - One test file per new class (74 tests). Mutation run: 51 one-line mutations, all killed except four
   equivalent mutants: dropping `reply.ok` in `getAlbumTrackUris` and `getPlaybackState` (a failed reply

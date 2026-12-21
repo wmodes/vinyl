@@ -38,7 +38,8 @@ only needs its `.../app.html` address added there. Spotify does not accept `loca
 - `js/config.js`: the settings (client ID, scopes, page names, token refresh timing, search size),
   each checked when loaded.
 - `js/spotify-authenticator.js`: `SpotifyAuthenticator`, the sign-in and token keeper both pages use.
-- `audio/`: the vinyl sound effects. `img/`: interface artwork. `graphics/`: design sources
+- `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
+  were made from, and unused ones. `img/`: interface artwork. `graphics/`: design sources
   (Illustrator and Photoshop files, not used by the app).
 
 It is a static site with no server: everything runs in the browser.
@@ -54,10 +55,18 @@ locally, serve the folder on the loopback address and open http://127.0.0.1:8000
 
 ## Credits
 
-Sound effects from [freesound.org](https://freesound.org) (the number in each file name is the
-freesound id): record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933),
-record scratches by jswonger (47924), needle drop by TransitKing (59286). Check each sound's
-page for its licence; they were not re-checked when this repo was created.
+Sound effects from [freesound.org](https://freesound.org) (the number in each source file name is
+the freesound id; the originals are in `audio/sources/`):
+
+- `needle-drop.wav`: needle drop by TransitKing (59286), with a slow fade-out.
+- `needle-lift.wav`: record deck needle up by richwise (453180), with a slow fade-in.
+- `crackle.wav`: vinyl record crackle loop by owlstorm (371583), unchanged.
+- `scratch1.wav` to `scratch3.wav`: record scratches; probably from jswonger (47924), whose
+  original is not in the repo.
+- Not used: record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933), and
+  `needle-click-inspectorj.wav`, a 28 ms click cut from the InspectorJ recording.
+
+Check each sound's page for its licence; they were not re-checked when this repo was created.
 
 ## Where it is published
 
