@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `experiments/playback-sdk.html`: a standalone test page for the Spotify Web Playback SDK (does it
+  connect on the Personal tier, can it play an album in order and stop at its end, how precise is
+  its position). It turns shuffle and repeat off for the album and puts the listener's own back after.
+
 ## [v1.1] - 2026-12-14
 
 ### Fixed

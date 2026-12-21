@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Experiment: Spotify Web Playback SDK</title>
+    <!--
+      A standalone test page, not part of the app: does the Web Playback SDK connect and play
+      for this app on Spotify's Personal tier, and how precisely does it report position?
+      See experiments/README.md.
+    -->
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; background: #121212; color: #ddd; margin: 2em; max-width: 60em; }
+      h1 { font-size: 1.3em; color: #fff; }
+      h2 { font-size: 1em; color: #1db954; margin-top: 1.5em; }
+      button { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em .9em; margin: .2em; cursor: pointer; }
+      button:hover { border-color: #1db954; }
+      input { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em; width: 32em; }
+      #readout { background: #1e1e1e; padding: .8em; border-radius: 4px; white-space: pre; font-family: ui-monospace, monospace; }
+      #log { background: #000; padding: .8em; border-radius: 4px; height: 24em; overflow-y: auto; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+      .note { color: #999; }
+    </style>
+  </head>
+  <body>
+    <h1>Experiment: Spotify Web Playback SDK</h1>
+    <p class="note">Work down the steps. When done, press "Copy log" and paste it back.</p>
+
+    <h2>1. Sign in</h2>
+    <button id="sign-in">Sign in with playback permission</button>
+    <button id="check-account">Check account</button>
+
+    <h2>2. Connect the player</h2>
+    <button id="connect">Connect</button>
+
+    <h2>3. Play an album</h2>
+    <input id="album" placeholder="Album link, URI, or ID (Spotify: Share &gt; Copy album link)">
+    <button id="play-album">Play album</button>
+
+    <h2>4. Controls</h2>
+    <button id="pause">Pause</button>
+    <button id="resume">Resume</button>
+    <button id="seek-back">Seek back</button>
+    <button id="seek-forward">Seek forward</button>
+    <button id="previous">Previous track</button>
+    <button id="next">Next track</button>
+    <button id="volume-down">Volume down</button>
+    <button id="volume-up">Volume up</button>
+
+    <h2>Now playing</h2>
+    <div id="readout">Nothing yet.</div>
+
+    <h2>Log <button id="copy-log">Copy log</button></h2>
+    <div id="log"></div>
+
+    <script src="../js/config.js"></script>
+    <script src="../js/spotify-authenticator.js"></script>
+    <script src="playback-sdk.js"></script>
+    <!-- The SDK calls window.onSpotifyWebPlaybackSDKReady, which playback-sdk.js defines. -->
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
+  </body>
+</html>
