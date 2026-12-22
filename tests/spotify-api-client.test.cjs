@@ -168,3 +168,34 @@ test('a bad getAccessToken falls back to signed out, with a warning', async (t) 
   assert.equal((await api.request('GET', '/me/player')).ok, false);
   assert.ok(warn.mock.callCount() >= 1);
 });
+
+test('searchAlbums asks for albums with the query and limit, and returns the items', async () => {
+  const fetchFn = fakeFetch({ status: 200, json: { albums: { items: [{ id: 'a' }, { id: 'b' }] } } });
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual(await api.searchAlbums('  tom waits ', 7), [{ id: 'a' }, { id: 'b' }]);
+  const url = new URL(fetchFn.calls[0].url);
+  assert.equal(url.pathname, '/v1/search');
+  assert.equal(url.searchParams.get('q'), 'tom waits');
+  assert.equal(url.searchParams.get('type'), 'album');
+  assert.equal(url.searchParams.get('limit'), '7');
+});
+
+test('searchAlbums: a blank query sends nothing; a failure or odd reply gives no albums', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const fetchFn = fakeFetch({ status: 500 }, { status: 200, json: { tracks: {} } });
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual(await api.searchAlbums('   ', 5), []);
+  assert.deepEqual(await api.searchAlbums(42, 5), []);
+  assert.equal(fetchFn.calls.length, 0);
+  assert.deepEqual(await api.searchAlbums('x', 5), []);
+  assert.deepEqual(await api.searchAlbums('x', 5), []);
+});
+
+test('searchAlbums: a limit above Spotify\'s maximum falls back, with a warning', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fetchFn = fakeFetch({ status: 200, json: { albums: { items: [] } } });
+  const { api } = makeClient({ fetchFn });
+  await api.searchAlbums('x', 50);
+  assert.equal(new URL(fetchFn.calls[0].url).searchParams.get('limit'), '10');
+  assert.equal(warn.mock.callCount(), 1);
+});

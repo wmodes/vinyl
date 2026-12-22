@@ -1,0 +1,120 @@
+/**
+ * Tests for the settings (js/config.js) and VinylSettingsChecker.
+ * Run: node --test 'tests/*.test.cjs'
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+globalThis.ValueCheck = require('../js/value-check.js');
+const { VINYL_SETTINGS, VinylSettingsChecker } = require('../js/config.js');
+
+const D = VinylSettingsChecker.DEFAULTS;
+const SIMPLE_KEYS = Object.keys(D).filter((k) => !['greetings', 'sounds', 'messages'].includes(k));
+
+test('the shipped settings have every setting and check without a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check(VINYL_SETTINGS);
+  assert.deepEqual(Object.keys(VINYL_SETTINGS).sort(), Object.keys(D).sort());
+  assert.deepEqual(Object.keys(checked).sort(), Object.keys(D).sort());
+  assert.equal(warn.mock.callCount(), 0);
+  for (const key of SIMPLE_KEYS) {
+    assert.equal(checked[key], VINYL_SETTINGS[key], key);
+  }
+  assert.ok(Object.isFrozen(checked));
+});
+
+test('missing settings take their defaults, each with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({});
+  for (const key of SIMPLE_KEYS) {
+    assert.equal(checked[key], D[key], key);
+  }
+  assert.deepEqual(checked.greetings, D.greetings);
+  assert.deepEqual(checked.messages, D.messages);
+  assert.ok(warn.mock.callCount() >= SIMPLE_KEYS.length);
+});
+
+test('a setting of the wrong type takes its default, with a warning naming it', (t) => {
+  for (const key of SIMPLE_KEYS) {
+    const warn = t.mock.method(console, 'warn', () => {});
+    const checked = VinylSettingsChecker.check({ ...VINYL_SETTINGS, [key]: { wrong: true } });
+    assert.equal(checked[key], D[key], key);
+    assert.equal(warn.mock.callCount(), 1, key);
+    assert.match(warn.mock.calls[0].arguments[0], new RegExp(key));
+    warn.mock.restore();
+  }
+});
+
+test('numbers out of range take their defaults', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS, searchResultLimit: 11, startVolumePercent: 101, needleDropDelaySeconds: -1,
+    debugLogMaxLines: 5, progressRefreshMilliseconds: 10,
+  });
+  assert.equal(checked.searchResultLimit, D.searchResultLimit);
+  assert.equal(checked.startVolumePercent, D.startVolumePercent);
+  assert.equal(checked.needleDropDelaySeconds, D.needleDropDelaySeconds);
+  assert.equal(checked.debugLogMaxLines, D.debugLogMaxLines);
+  assert.equal(checked.progressRefreshMilliseconds, D.progressRefreshMilliseconds);
+});
+
+test('bad greetings are dropped with a warning; none left means the defaults', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const some = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS,
+    greetings: [{ beforeHour: 12, text: 'Hi' }, { beforeHour: 25, text: 'x' }, { text: 'y' }, { beforeHour: 20, text: ' ' }],
+  });
+  assert.deepEqual(some.greetings, [{ beforeHour: 12, text: 'Hi' }]);
+  const none = VinylSettingsChecker.check({ ...VINYL_SETTINGS, greetings: 'hello' });
+  assert.deepEqual(none.greetings, D.greetings);
+  assert.equal(warn.mock.callCount(), 2);
+});
+
+test('a sound variant without a file or with a bad cue is dropped, with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS,
+    sounds: {
+      ...VINYL_SETTINGS.sounds,
+      needleLift: [
+        { file: 'a.wav', volumePercent: 100, needleUpSeconds: 6 },
+        { file: 'b.wav', volumePercent: 100, needleUpSeconds: 61 },
+        { volumePercent: 100, needleUpSeconds: 6 },
+        { file: 'c.wav', volumePercent: 100 },
+      ],
+    },
+  });
+  assert.deepEqual(checked.sounds.needleLift.map((v) => v.file), ['a.wav']);
+  assert.equal(warn.mock.callCount(), 3);
+});
+
+test('a missing volume is 100 (with a warning) and a missing start point is 0 (optional); bad ones fall back', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS,
+    sounds: {
+      ...VINYL_SETTINGS.sounds,
+      scratch: [{ file: 'a.wav' }, { file: 'b.wav', volumePercent: 401, playFromSeconds: -1 }],
+    },
+  });
+  assert.deepEqual(checked.sounds.scratch.map((v) => [v.volumePercent, v.playFromSeconds]), [[100, 0], [100, 0]]);
+  assert.equal(warn.mock.callCount(), 3);   // a.wav's missing volume, b.wav's volume and start point
+});
+
+test('a kind of sound with no usable variants takes its defaults, with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({ ...VINYL_SETTINGS, sounds: { ...VINYL_SETTINGS.sounds, crackle: [] } });
+  assert.deepEqual(checked.sounds.crackle, D.sounds.crackle);
+  assert.equal(warn.mock.callCount(), 1);
+  const none = VinylSettingsChecker.check({ ...VINYL_SETTINGS, sounds: null });
+  assert.deepEqual(Object.keys(none.sounds).sort(), Object.keys(D.sounds).sort());
+});
+
+test('a missing or blank message takes its default', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS, messages: { ...VINYL_SETTINGS.messages, playbackError: ' ', clickToPlay: undefined },
+  });
+  assert.equal(checked.messages.playbackError, D.messages.playbackError);
+  assert.equal(checked.messages.clickToPlay, D.messages.clickToPlay);
+  assert.equal(checked.messages.premiumRequired, VINYL_SETTINGS.messages.premiumRequired);
+});

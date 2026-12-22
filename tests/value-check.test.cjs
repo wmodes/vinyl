@@ -57,3 +57,13 @@ test('the warning names the setting, never the bad value', (t) => {
   ValueCheck.text(12345, { name: 'listener name', fallback: 'x' });
   assert.doesNotMatch(warn.mock.calls[0].arguments[0], /12345/);
 });
+
+test('boolean passes true and false, and falls back for anything else', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  assert.equal(ValueCheck.boolean(false, { name: 'n', fallback: true }), false);
+  assert.equal(ValueCheck.boolean(true, { name: 'n', fallback: false }), true);
+  assert.equal(ValueCheck.boolean('false', { name: 'n', fallback: true }), true);
+  assert.equal(ValueCheck.boolean(0, { name: 'n', fallback: true }), true);
+  assert.equal(warn.mock.callCount(), 2);
+  assert.throws(() => ValueCheck.boolean(1, { name: 'n', fallback: true, strict: true }), TypeError);
+});

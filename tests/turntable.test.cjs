@@ -51,10 +51,11 @@ function makeTurntable() {
   const events = [];
   const log = (what) => events.push({ at: clock.now, what });
   const device = {
+    connectsTo: 'device1',       // what connect() gives; null for a player that never connects
     deviceId: 'device1',
     state: null,                 // what currentState() reports
     currentState: async () => device.state,
-    connect: async () => 'device1',
+    connect: async () => device.connectsTo,
     waitForState: async () => null,
     pause: async () => { log('music paused'); return true; },
     resume: async () => { log('music resumed'); return true; },
@@ -63,7 +64,8 @@ function makeTurntable() {
     setVolume: async (v) => { log(`music volume ${v}`); return true; },
   };
   const api = {
-    getAlbumTrackUris: async () => TRACKS,
+    tracks: TRACKS,
+    getAlbumTrackUris: async () => api.tracks,
     getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
     transferPlayback: async () => true,
     applySettings: async () => true,
@@ -97,9 +99,11 @@ function makeTurntable() {
     schedule: (fn, ms) => clock.schedule(fn, ms),
     cancel: (t) => clock.cancel(t),
   });
+  const problems = [];
+  turntable.onProblem((problem) => problems.push(problem));
   const what = () => events.map((e) => e.what);
   const at = (name) => (events.filter((e) => e.what === name).at(-1) || {}).at;   // the latest
-  return { turntable, guard, clock, events, what, at };
+  return { turntable, guard, clock, events, what, at, device, api, problems };
 }
 
 /** An SDK-like state. */
@@ -201,4 +205,35 @@ test('the volume sets the music and the sounds together', async () => {
   const t = makeTurntable();
   await t.turntable.setVolume(0.3);
   assert.deepEqual(t.what(), ['sounds volume 0.3', 'music volume 0.3']);
+});
+
+test('choosing another album while one plays pauses it first, then drops the needle again', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  const before = t.events.length;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(500);
+  assert.deepEqual(t.what().slice(before), ['crackle off', 'music paused', 'sound drop']);
+});
+
+test('a player that does not connect is a problem, and the turntable goes idle', async () => {
+  const t = makeTurntable();
+  t.device.connectsTo = null;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.deepEqual(t.problems, [Turntable.PROBLEM.PLAYER_NOT_READY]);
+  assert.equal(t.turntable.status(), Turntable.STATUS.IDLE);
+  assert.ok(!t.what().includes('sound drop'));
+});
+
+test('an album whose tracks cannot be read is a problem, and nothing plays', async () => {
+  const t = makeTurntable();
+  t.api.tracks = [];
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.deepEqual(t.problems, [Turntable.PROBLEM.ALBUM_UNAVAILABLE]);
+  assert.ok(!t.what().includes('sound drop'));
 });

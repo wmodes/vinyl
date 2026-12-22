@@ -64,10 +64,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   always has no data), the empty-text check in `parseJson` (`JSON.parse('')` throws and is caught the
   same way), and the null check in `PlaybackSettingsKeeper.remember` (saving null over nothing leaves
   nothing saved).
-- `tests/turntable.test.cjs` (10 tests, with the real `AlbumEndGuard` and `PlaybackSettingsKeeper`):
-  the needle drop and its cues, the run-out and lift, leaving the album, pause and resume, skipping,
-  Next on the last track, and the volume. Tests for `AlbumEndGuard.isOnAlbum` and `isLastTrack`.
-  The other new classes have no tests yet; no mutation run yet for this work.
+- `tests/turntable.test.cjs` (13 tests, with the real `AlbumEndGuard` and `PlaybackSettingsKeeper`):
+  the needle drop and its cues, the run-out and lift, leaving the album, changing albums mid-play,
+  a player that does not connect, an album with no tracks, pause and resume, skipping, Next on the
+  last track, and the volume. Tests for `AlbumEndGuard.isOnAlbum` and `isLastTrack`.
+- New test files for `Album`, `RecordKeeper`, `SoundEffects` (with a fake Web Audio context),
+  `SignInGuard`, the settings and `VinylSettingsChecker` (every shipped setting present and clean,
+  every setting's default and warning), and the page classes' helpers (`HomePanel.greetingFor`,
+  `TurntableControls.formatTime`, `DebugLog`'s address check and formatting); new tests for
+  `ValueCheck.boolean`, `SpotifyApiClient.searchAlbums`, and the player's previous track and volume
+  before connecting. 164 tests in all. The page views that only build and update the page are
+  checked by looking at it.
+- Mutation run: 63 one-line mutations, all killed except two equivalent mutants: dropping the
+  `lastUri !== null` check in `AlbumEndGuard.isLastTrack` (a track's URIs never include null), and
+  the `!== null` check in `DebugLog.textOf` (null written as JSON is the same text, `null`).
 
 ## [v1.1] - 2026-12-14
 

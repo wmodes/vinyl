@@ -47,6 +47,8 @@ class FakePlayer {
 
   async nextTrack() { this.record('nextTrack'); }
 
+  async previousTrack() { this.record('previousTrack'); }
+
   async setVolume(v) { this.record(`setVolume ${v}`); }
 
   record(name) {
@@ -203,8 +205,9 @@ test('commands reach the SDK and report true', async () => {
   assert.equal(await device.pause(), true);
   assert.equal(await device.resume(), true);
   assert.equal(await device.nextTrack(), true);
+  assert.equal(await device.previousTrack(), true);
   assert.equal(await device.setVolume(0.7), true);
-  assert.deepEqual(FakePlayer.last.calls.slice(2), ['pause', 'resume', 'nextTrack', 'setVolume 0.7']);
+  assert.deepEqual(FakePlayer.last.calls.slice(2), ['pause', 'resume', 'nextTrack', 'previousTrack', 'setVolume 0.7']);
 });
 
 test('commands before connecting, or that the SDK rejects, warn and report false', async (t) => {
@@ -229,4 +232,13 @@ test('setVolume out of range uses the starting volume, with a warning', async (t
 test('currentState is null before connecting', async () => {
   const { device } = makeDevice();
   assert.equal(await device.currentState(), null);
+});
+
+test('a volume set before connecting is kept, without a warning, for the player when it is made', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { device } = makeDevice();
+  assert.equal(await device.setVolume(0.8), false);
+  await device.connect();
+  assert.equal(FakePlayer.last.options.volume, 0.8);
+  assert.equal(warn.mock.callCount(), 0);
 });
