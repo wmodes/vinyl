@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.3] - 2026-12-22
+
 ### Added
 - `CoverColorPicker`: picks the color a cover is shown against, its main color kept within
   `coverColorLightnessMinPercent`–`coverColorLightnessMaxPercent` so white text reads; covers
@@ -207,6 +209,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.3]: https://github.com/wmodes/vinyl/releases/tag/v1.3
 [v1.2]: https://github.com/wmodes/vinyl/releases/tag/v1.2
 [v1.1]: https://github.com/wmodes/vinyl/releases/tag/v1.1
 [v1.0]: https://github.com/wmodes/vinyl/releases/tag/v1.0
