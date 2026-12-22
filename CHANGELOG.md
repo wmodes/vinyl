@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- The sign-in page is blank no more: its box stayed hidden by the stylesheet once jQuery's
+  `.show()` was replaced (v1.2).
+
 ## [v1.2] - 2026-12-22
 
 ### Added

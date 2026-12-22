@@ -40,5 +40,7 @@ const loginButton = new LoginButton({
   }),
   location: window.location,
 });
-document.getElementById('login').style.display = '';
+// The stylesheet hides both boxes until this script runs, so the sign-in box needs a display of
+// its own ('' would only fall back to the stylesheet's display: none).
+document.getElementById('login').style.display = 'block';
 document.getElementById('loggedin').style.display = 'none';
