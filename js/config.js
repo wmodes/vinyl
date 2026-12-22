@@ -71,6 +71,27 @@ const VINYL_SETTINGS = {
   // its space closes up, every visit. Higher keeps it longer; 0 fades it at once. From 0 to 1440.
   greetingFadeAfterMinutes: 5,
 
+  // The home page's turntable card shows the album's title large, and smaller as titles get
+  // longer, as Spotify does: a title longer than the first number of characters is one size
+  // smaller, longer than the second one size smaller again, and so on (the sizes themselves are
+  // in css/app.css). Higher numbers keep longer titles large. Up to 3 rising numbers, 1 to 200.
+  turntableTitleSizeStepsChars: [12, 24, 40],
+
+  // The turntable card's background is its cover's main color, kept between these lightnesses
+  // (0 is black, 100 white) so the white text on it reads. Raising the lowest lifts dark covers'
+  // colors; lowering the highest darkens light covers' colors. From 0 to 100, lowest first.
+  coverColorLightnessMinPercent: 20,
+  coverColorLightnessMaxPercent: 60,
+
+  // Covers less colorful than this (0 is grey) get the plain color instead of their own, as
+  // black, white and grey covers do on Spotify. Higher sends more muted covers to the plain
+  // color. From 0 to 100.
+  coverColorSaturationMinPercent: 15,
+
+  // The turntable card's background for covers with no real color, and for a cover that cannot
+  // be read: a hex color (Spotify's grey).
+  coverColorPlain: '#535353',
+
   // How many albums the home page's "Other albums" row holds (other albums by the artists you
   // played lately). Higher asks Spotify about more artists. From 1 to 50.
   otherAlbumsCount: 10,
@@ -219,6 +240,11 @@ class VinylSettingsChecker {
     shelfAlbumsAcross: 7,
     jumpBackInAlbumCount: 10,
     greetingFadeAfterMinutes: 5,
+    turntableTitleSizeStepsChars: [12, 24, 40],
+    coverColorLightnessMinPercent: 20,
+    coverColorLightnessMaxPercent: 60,
+    coverColorSaturationMinPercent: 15,
+    coverColorPlain: '#535353',
     otherAlbumsCount: 10,
     artistAlbumsLookedAtCount: 30,
     greetings: [
@@ -299,6 +325,16 @@ class VinylSettingsChecker {
       shelfAlbumsAcross: whole('shelfAlbumsAcross', 2, 12),
       jumpBackInAlbumCount: whole('jumpBackInAlbumCount', 1, 50),
       greetingFadeAfterMinutes: whole('greetingFadeAfterMinutes', 0, 1440),
+      turntableTitleSizeStepsChars: ValueCheck.risingWholeNumbers(raw.turntableTitleSizeStepsChars, {
+        name: 'Vinyl setting turntableTitleSizeStepsChars', min: 1, max: 200, maxCount: 3,
+        fallback: D.turntableTitleSizeStepsChars,
+      }),
+      coverColorLightnessMinPercent: whole('coverColorLightnessMinPercent', 0, 100),
+      coverColorLightnessMaxPercent: whole('coverColorLightnessMaxPercent', 0, 100),
+      coverColorSaturationMinPercent: whole('coverColorSaturationMinPercent', 0, 100),
+      coverColorPlain: ValueCheck.hexColor(raw.coverColorPlain, {
+        name: 'Vinyl setting coverColorPlain', fallback: D.coverColorPlain,
+      }),
       otherAlbumsCount: whole('otherAlbumsCount', 1, 50),
       artistAlbumsLookedAtCount: whole('artistAlbumsLookedAtCount', 1, 200),
       greetings: VinylSettingsChecker.checkGreetings(raw.greetings),

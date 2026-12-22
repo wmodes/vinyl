@@ -682,31 +682,37 @@ button[data-ctr="turntable"] {
   height: 0 !important;   /* beats the measured height HomePanel sets just before */
 }
 
-/* The album on the turntable (or the last one played). */
+/* The album on the turntable (or the last one played), as Spotify's album header: the card is
+   the cover's color (HomePanel sets --card-color from CoverColorPicker) darkening toward the
+   bottom under a black gradient; a large soft shadow lifts the cover off it. Spotify's grey
+   until the cover's color is known. */
 .turntable-card {
+  --card-color: #535353;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 24px;
-  max-width: 640px;
-  padding: 16px;
-  background: #181818;
+  max-width: 640px;   /* the space to its right is kept for later */
+  padding: 24px;
+  background-color: var(--card-color);
+  background-image: linear-gradient(transparent 0, rgba(0, 0, 0, .5) 100%);
   border-radius: 8px;
+  transition: background-color .6s ease;
 }
 
 .turntable-card.playable {
   cursor: pointer;
-  transition: background-color .3s ease;
 }
 
 .turntable-card.playable:hover {
-  background: #282828;
+  filter: brightness(1.08);
 }
 
 .turntable-card-cover {
-  width: clamp(120px, 20vw, 200px);
+  width: clamp(128px, 18vw, 232px);
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 4px;
+  box-shadow: 0 4px 60px rgba(0, 0, 0, .5);
   flex: none;
 }
 
@@ -714,22 +720,42 @@ button[data-ctr="turntable"] {
   min-width: 0;
 }
 
+/* "On the turntable" or "Last on the turntable", where Spotify says "Album". */
+.turntable-card-label {
+  font-size: .875rem;
+  color: #fff;
+}
+
+/* The title: large, and smaller as titles get longer (HomePanel sets data-title-size from
+   turntableTitleSizeStepsChars: 0 for the shortest titles, up to 3); lines of balanced length. */
 .turntable-card-name {
-  font-size: 1.5rem;
+  margin: 8px 0;
+  font-size: 3.5rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -.04em;
+  color: #fff;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.turntable-card-name[data-title-size="1"] { font-size: 2.5rem; }
+.turntable-card-name[data-title-size="2"] { font-size: 2rem; letter-spacing: -.02em; }
+.turntable-card-name[data-title-size="3"] { font-size: 1.5rem; letter-spacing: -.01em; }
+
+/* One line: the artist in white, then " • year" in grey. */
+.turntable-card-meta {
+  font-size: .875rem;
+  color: rgba(255, 255, 255, .7);
+}
+
+.turntable-card-artist {
   font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  color: #fff;
 }
 
-.turntable-card-artist,
-.turntable-card-year {
-  margin-top: 8px;
-  font-size: 1rem;
-  color: #b3b3b3;
-}
-
-.turntable-card-year {
-  margin-top: 4px;
+.turntable-card-year:not(:empty)::before {
+  content: "\00a0\2022\00a0";   /* no-break spaces: a CSS escape swallows a plain space after it */
 }
 
 /* A cover card in a row, Spotify-style: no box until the pointer is over it; a rounded,

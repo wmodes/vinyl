@@ -28,8 +28,10 @@ class FakeStorage {
 function element() {
   const classes = new Set();
   const listeners = [];
+  const properties = {};
   return {
-    style: { display: '' },
+    style: { display: '', setProperty: (name, value) => { properties[name] = value; }, getPropertyValue: (name) => properties[name] || '' },
+    dataset: {},
     textContent: '',
     scrollHeight: 64,
     getBoundingClientRect: () => ({}),
@@ -73,6 +75,8 @@ function makePanel({ storage = new FakeStorage(), hour = 9 } = {}) {
     greetings: GREETINGS,
     labels: LABELS,
     onPick: (album) => picked.push(album),
+    coverColors: { colorOf: (image) => `color of ${image.src}` },
+    titleSizeStepsChars: [5, 10],
     now: () => new Date(2026, 0, 1, hour),
     setTimer: (fn, ms) => timers.push({ fn, ms }),
   });
@@ -187,5 +191,39 @@ test('a bad fade delay falls back to 5 minutes, with a warning', (t) => {
   const { panel, timers } = makePanel();
   panel.fadeGreetingAfter('soon');
   assert.equal(timers[0].ms, 300000);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('the card\'s title steps down a size for each step its length is past', () => {
+  const { panel, page } = makePanel();
+  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });   // 9 characters
+  assert.equal(page.card.name.dataset.titleSize, '1');
+  assert.equal(HomePanel.titleSize('Blue', [5, 10]), 0);
+  assert.equal(HomePanel.titleSize('Bluer', [5, 10]), 0);
+  assert.equal(HomePanel.titleSize('Bluest', [5, 10]), 1);
+  assert.equal(HomePanel.titleSize('Back In Black', [5, 10]), 2);
+});
+
+test('the card takes its cover\'s color once the cover loads, asking for the pixels anonymously', () => {
+  const { panel, page } = makePanel();
+  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });
+  assert.equal(page.card.cover.crossOrigin, 'anonymous');
+  assert.equal(page.card.card.style.getPropertyValue('--card-color'), '');
+  page.card.cover.onload();
+  assert.equal(page.card.card.style.getPropertyValue('--card-color'), 'color of cover');
+});
+
+test('bad title steps fall back to the default, with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { page } = makePanel();
+  const panel = new HomePanel({
+    greeting: page.greeting, greetingBox: page.greetingBox, turntableCard: page.card,
+    jumpBackIn: page.jumpBackIn, jumpBackInGrid: page.jumpBackInGrid, otherAlbums: page.otherAlbums,
+    otherAlbumsGrid: page.otherAlbumsGrid, welcome: page.welcome, welcomeCloser: page.closer,
+    storage: new FakeStorage(), greetings: GREETINGS, labels: LABELS, onPick: () => {},
+    coverColors: { colorOf: () => '' }, titleSizeStepsChars: [10, 5],
+  });
+  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });
+  assert.equal(page.card.name.dataset.titleSize, '0');   // 9 characters, under the default 12
   assert.equal(warn.mock.callCount(), 1);
 });

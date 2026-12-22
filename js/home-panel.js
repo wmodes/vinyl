@@ -19,7 +19,11 @@ class HomePanel {
    * @param {HTMLElement} options.greeting Where the greeting goes.
    * @param {HTMLElement} options.greetingBox The greeting's whole box, which fades and closes up.
    * @param {object} options.turntableCard The album-on-the-turntable card's parts: section,
-   *   label, card, cover (an img), name, artist, year.
+   *   card, label, cover (an img), name, artist, year.
+   * @param {{colorOf: Function}} options.coverColors Gives the color to show a loaded cover
+   *   against (CoverColorPicker).
+   * @param {number[]} options.titleSizeStepsChars Title lengths at which the card's title steps
+   *   down a size (see titleSize).
    * @param {HTMLElement} options.jumpBackIn The "Jump back in" section.
    * @param {AlbumGrid} options.jumpBackInGrid Shows "Jump back in".
    * @param {HTMLElement} options.otherAlbums The "Other albums" section.
@@ -35,9 +39,13 @@ class HomePanel {
    */
   constructor({
     greeting, greetingBox, turntableCard, jumpBackIn, jumpBackInGrid, otherAlbums, otherAlbumsGrid,
-    welcome, welcomeCloser, storage, greetings, labels, onPick, now = () => new Date(),
-    setTimer = (fn, ms) => setTimeout(fn, ms),
+    welcome, welcomeCloser, storage, greetings, labels, onPick, coverColors, titleSizeStepsChars,
+    now = () => new Date(), setTimer = (fn, ms) => setTimeout(fn, ms),
   }) {
+    this.coverColors = coverColors;
+    this.titleSizeSteps = ValueCheck.risingWholeNumbers(titleSizeStepsChars, {
+      name: 'HomePanel titleSizeStepsChars', min: 1, max: 200, maxCount: 3, fallback: [12, 24, 40],
+    });
     this.greeting = greeting;
     this.greetingBox = greetingBox;
     this.setTimer = setTimer;
@@ -107,13 +115,30 @@ class HomePanel {
       return;
     }
     parts.label.textContent = onTurntable ? this.labels.onTheTurntable : this.labels.lastOnTheTurntable;
+    // The card takes the cover's color once the cover has loaded. Spotify's covers allow their
+    // pixels to be read, but only by an image that asks for them anonymously, before its src.
+    parts.cover.crossOrigin = 'anonymous';
+    parts.cover.onload = () => parts.card.style.setProperty('--card-color', this.coverColors.colorOf(parts.cover));
     parts.cover.src = album.imageUrl;
     parts.cover.alt = `${album.name} album art`;
     parts.name.textContent = album.name;
+    parts.name.dataset.titleSize = String(HomePanel.titleSize(album.name, this.titleSizeSteps));
     parts.artist.textContent = album.artist;
     parts.year.textContent = album.year;
     parts.card.classList.toggle('playable', this.cardPlayable);
     parts.card.title = this.cardPlayable ? `Play ${album.name}` : '';
+  }
+
+  /**
+   * How many sizes down from the largest a title is shown: one for each step its length is past.
+   *
+   * @param {string} title
+   * @param {number[]} stepsChars Rising title lengths, in characters.
+   * @returns {number} From 0 (the largest) to the number of steps.
+   */
+  static titleSize(title, stepsChars) {
+    const length = [...String(title)].length;
+    return stepsChars.filter((step) => length > step).length;
   }
 
   /** Close the welcome, and remember that for later visits. */

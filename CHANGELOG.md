@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- `CoverColorPicker`: picks the color a cover is shown against, its main color kept within
+  `coverColorLightnessMinPercent`–`coverColorLightnessMaxPercent` so white text reads; covers
+  less colorful than `coverColorSaturationMinPercent` get `coverColorPlain` (Spotify's grey).
+  The cover's main color comes from ColorThief 3.5.0 (MIT), kept in `js/vendor/`.
+- `ValueCheck.hexColor` and `ValueCheck.risingWholeNumbers`, shared checks for the new settings.
+
 ### Changed
 - Sign-in happens inside the player: a signed-out visitor sees the player's frame with a sign-in
   box in the welcome message's style (`SignInPanel`; messages `signInTitle`, `signInText`,
@@ -15,7 +22,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and details at Spotify's sizes, cards that light up on hover. `shelfAlbumsAcross` covers fit
   across at once and the rest scroll sideways.
 - Recents keeps 9 albums (`recentAlbumsCount`), as many as the sidebar shows.
-- The turntable card on Home shows the year on its own line under the artist.
+- The turntable card on Home looks like Spotify's album header: the cover's own color, darkening
+  toward the bottom; a soft shadow under the cover; "On the turntable" as a small label; a large
+  title that steps down in size as titles get longer (`turntableTitleSizeStepsChars`), its lines
+  balanced; then "**Artist** • year" on one line. The card keeps its 640px width, leaving the
+  space to its right for later.
 - While the needle drops, the control bar shows the album's first song instead of "Dropping the
   needle…" (`SpotifyApiClient.getAlbumTracks` replaces `getAlbumTrackUris` and returns each
   track's name). The control bar puts each line of its text on a line of its own, so a long

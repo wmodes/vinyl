@@ -30,6 +30,8 @@
     <script src="js/search-box.js" defer></script>
     <script src="js/control-buttons.js" defer></script>
     <script src="js/panel-switcher.js" defer></script>
+    <script src="js/vendor/color-thief-3.5.0.global.js" defer></script>
+    <script src="js/cover-color-picker.js" defer></script>
     <script src="js/home-panel.js" defer></script>
     <script src="js/browse-panel.js" defer></script>
     <script src="js/turntable-controls.js" defer></script>
@@ -213,13 +215,12 @@
               </div>
               <!-- The shelf (HomePanel): the album on the turntable, then "Other albums" and "Jump back in". -->
               <div id="shelf-turntable" class="shelf-section" style="display:none">
-                <h2 class="main-panel-title-2"><span class="title shelf-turntable-label"></span></h2>
                 <div class="turntable-card">
                   <img class="turntable-card-cover" alt="">
                   <div class="turntable-card-info">
-                    <div class="turntable-card-name"></div>
-                    <div class="turntable-card-artist"></div>
-                    <div class="turntable-card-year"></div>
+                    <div class="turntable-card-label"></div>
+                    <h2 class="turntable-card-name"></h2>
+                    <div class="turntable-card-meta"><span class="turntable-card-artist"></span><span class="turntable-card-year"></span></div>
                   </div>
                 </div>
               </div>

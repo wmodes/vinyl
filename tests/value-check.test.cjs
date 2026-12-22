@@ -67,3 +67,30 @@ test('boolean passes true and false, and falls back for anything else', (t) => {
   assert.equal(warn.mock.callCount(), 2);
   assert.throws(() => ValueCheck.boolean(1, { name: 'n', fallback: true, strict: true }), TypeError);
 });
+
+test('hexColor passes # and six hex digits, and falls back for anything else', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const check = (value) => ValueCheck.hexColor(value, { name: 'c', fallback: '#000000' });
+  assert.equal(check('#53a3fF'), '#53a3fF');
+  assert.equal(check('#535'), '#000000');
+  assert.equal(check('535353'), '#000000');
+  assert.equal(check('#53535g'), '#000000');
+  assert.equal(check(' #535353'), '#000000');
+  assert.equal(check(null), '#000000');
+  assert.equal(warn.mock.callCount(), 5);
+});
+
+test('risingWholeNumbers passes 1 to maxCount rising whole numbers in range, and copies them', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fallback = [1];
+  const check = (value) => ValueCheck.risingWholeNumbers(value, { name: 'r', min: 1, max: 200, maxCount: 3, fallback });
+  const given = [1, 24, 200];
+  assert.deepEqual(check(given), [1, 24, 200]);
+  assert.notEqual(check(given), given);
+  assert.deepEqual(check([7]), [7]);
+  for (const bad of [[], [1, 2, 3, 4], [5, 5], [5, 4], [0, 5], [5, 201], [1.5], ['5'], 'x', null]) {
+    assert.deepEqual(check(bad), [1]);
+  }
+  assert.notEqual(check(null), fallback);
+  assert.equal(warn.mock.callCount(), 11);
+});

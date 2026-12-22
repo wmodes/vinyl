@@ -17,7 +17,7 @@ test('the shipped settings have every setting and check without a warning', (t) 
   assert.deepEqual(Object.keys(checked).sort(), Object.keys(D).sort());
   assert.equal(warn.mock.callCount(), 0);
   for (const key of SIMPLE_KEYS) {
-    assert.equal(checked[key], VINYL_SETTINGS[key], key);
+    assert.deepEqual(checked[key], VINYL_SETTINGS[key], key);
   }
   assert.ok(Object.isFrozen(checked));
 });
@@ -26,7 +26,7 @@ test('missing settings take their defaults, each with a warning', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const checked = VinylSettingsChecker.check({});
   for (const key of SIMPLE_KEYS) {
-    assert.equal(checked[key], D[key], key);
+    assert.deepEqual(checked[key], D[key], key);
   }
   assert.deepEqual(checked.greetings, D.greetings);
   assert.deepEqual(checked.messages, D.messages);
@@ -37,7 +37,7 @@ test('a setting of the wrong type takes its default, with a warning naming it', 
   for (const key of SIMPLE_KEYS) {
     const warn = t.mock.method(console, 'warn', () => {});
     const checked = VinylSettingsChecker.check({ ...VINYL_SETTINGS, [key]: { wrong: true } });
-    assert.equal(checked[key], D[key], key);
+    assert.deepEqual(checked[key], D[key], key);
     assert.equal(warn.mock.callCount(), 1, key);
     assert.match(warn.mock.calls[0].arguments[0], new RegExp(key));
     warn.mock.restore();

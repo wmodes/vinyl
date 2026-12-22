@@ -86,6 +86,39 @@ class ValueCheck {
   }
 
   /**
+   * A hex color, '#' and six digits.
+   *
+   * @param {*} value
+   * @param {{name: string, fallback: string, strict?: boolean}} spec
+   * @returns {string}
+   */
+  static hexColor(value, { name, fallback, strict = false }) {
+    if (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)) {
+      return value;
+    }
+    return ValueCheck.reject(`${name} must be a color such as #535353`, fallback, strict);
+  }
+
+  /**
+   * A list of whole numbers within a range, each larger than the one before.
+   *
+   * @param {*} value
+   * @param {{name: string, min: number, max: number, maxCount: number, fallback: number[],
+   *   strict?: boolean}} spec maxCount: the most numbers the list may hold (at least one).
+   * @returns {number[]} A copy.
+   */
+  static risingWholeNumbers(value, { name, min, max, maxCount, fallback, strict = false }) {
+    const good = Array.isArray(value) && value.length >= 1 && value.length <= maxCount
+      && value.every((n, i) => Number.isInteger(n) && n >= min && n <= max && (i === 0 || n > value[i - 1]));
+    if (good) {
+      return value.slice();
+    }
+    return ValueCheck.reject(
+      `${name} must be 1 to ${maxCount} rising whole numbers from ${min} to ${max}`, fallback.slice(), strict,
+    );
+  }
+
+  /**
    * Report a bad value: raise when strict, otherwise warn and hand back the fallback.
    *
    * @param {string} message What was expected.

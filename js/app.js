@@ -194,12 +194,19 @@ class VinylApp {
       onSignIn: () => this.auth.beginLogin(),
     });
     const card = doc.getElementById('shelf-turntable');
+    const coverColors = new CoverColorPicker({
+      readColor: (image) => win.ColorThief.getColorSync(image).hsl(),
+      lightnessMinPercent: config.coverColorLightnessMinPercent,
+      lightnessMaxPercent: config.coverColorLightnessMaxPercent,
+      saturationMinPercent: config.coverColorSaturationMinPercent,
+      plainColor: config.coverColorPlain,
+    });
     this.home = new HomePanel({
       greeting: doc.querySelector('.greeting-title'),
       greetingBox: doc.getElementById('greeting'),
       turntableCard: {
         section: card,
-        label: card.querySelector('.shelf-turntable-label'),
+        label: card.querySelector('.turntable-card-label'),
         card: card.querySelector('.turntable-card'),
         cover: card.querySelector('.turntable-card-cover'),
         name: card.querySelector('.turntable-card-name'),
@@ -212,6 +219,8 @@ class VinylApp {
       otherAlbumsGrid: new AlbumGrid({ container: doc.getElementById('other-albums-list'), onPick: pick }),
       welcome: doc.getElementById('welcome'),
       welcomeCloser: doc.querySelector('.welcome-dismiss'),
+      coverColors,
+      titleSizeStepsChars: config.turntableTitleSizeStepsChars,
       storage: win.localStorage,
       greetings: config.greetings,
       labels: { onTheTurntable: config.messages.onTheTurntable, lastOnTheTurntable: config.messages.lastOnTheTurntable },
