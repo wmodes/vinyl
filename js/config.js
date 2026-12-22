@@ -25,9 +25,6 @@ const VINYL_SETTINGS = {
   // redirect URI in the Spotify developer dashboard, exactly.
   redirectPage: 'app.html',
 
-  // The page with the "Log in with Spotify" button; the app sends you here when you are not signed in.
-  loginPage: 'index.html',
-
   // Refresh the access token this many seconds before it expires. Higher refreshes earlier
   // (safer for slow networks); lower uses each token longer. From 0 to 600.
   tokenRefreshMarginSeconds: 60,
@@ -45,19 +42,25 @@ const VINYL_SETTINGS = {
   savedSearchCount: 4,
 
   // How many albums each past search's row shows (its top results). Rows scroll sideways when
-  // wider than the screen. From 1 to 10 (no more than a search returns).
-  savedSearchAlbumsShown: 6,
+  // wider than the screen. From 1 to 10.
+  savedSearchAlbumsShown: 10,
 
-  // How many albums the Recents list holds. Older ones move to "Jump back in". From 1 to 100.
-  recentAlbumsCount: 12,
+  // How many albums the Recents list holds (as many as the sidebar shows). Older ones move to
+  // "Jump back in". From 1 to 100.
+  recentAlbumsCount: 9,
 
   // How many albums are kept after they leave the Recents; "Jump back in" shows the most-played
   // of them. Higher remembers further back; the oldest drop off. From 0 to 100.
   throwbackAlbumsCount: 20,
 
-  // How many albums the home page's "Jump back in" row holds. The row scrolls sideways when it
-  // is wider than the screen. From 1 to 50.
-  jumpBackInAlbumCount: 8,
+  // How many covers fit across a row of the home page and the Browse panel at once; the rest of
+  // the row scrolls sideways. The covers shrink or grow to fit the screen's width; higher means
+  // more, smaller covers. From 2 to 12.
+  shelfAlbumsAcross: 7,
+
+  // How many albums the home page's "Jump back in" row holds: the albums you have played the
+  // most. From 1 to 50.
+  jumpBackInAlbumCount: 10,
 
   // Minutes after the page opens that the home page's greeting ("Good evening") fades away and
   // its space closes up, every visit. Higher keeps it longer; 0 fades it at once. From 0 to 1440.
@@ -65,7 +68,7 @@ const VINYL_SETTINGS = {
 
   // How many albums the home page's "Other albums" row holds (other albums by the artists you
   // played lately). Higher asks Spotify about more artists. From 1 to 50.
-  otherAlbumsCount: 8,
+  otherAlbumsCount: 10,
 
   // How many of Spotify's search results for each artist "Other albums" looks at. Search ranks
   // an artist's best-known albums first, so lower keeps the row to familiar albums (Chicago IX
@@ -168,7 +171,8 @@ const VINYL_SETTINGS = {
 
   //
   // Text shown on the page: messages in the control bar, the labels of the home page's
-  // album-on-the-turntable card, and the Browse panel's line when no searches are saved yet.
+  // album-on-the-turntable card, the Browse panel's line when no searches are saved yet, and the
+  // sign-in box shown to listeners who are not signed in.
   //
   messages: {
     playerNotReady: 'The turntable didn\'t start. Try that album again.',
@@ -181,6 +185,9 @@ const VINYL_SETTINGS = {
     lastOnTheTurntable: 'Last on the turntable',
     noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
     albumRefused: 'Whoops, that album is unplayable.',
+    signInTitle: 'Welcome to Spotify Vinyl',
+    signInText: 'Sign in with Spotify to put a record on. You need a Spotify Premium account.',
+    signInButton: 'Log in with Spotify',
   },
 };
 
@@ -197,16 +204,16 @@ class VinylSettingsChecker {
     spotifyClientId: '62e26ff66a004595899e6895ea4baca4',
     spotifyScopes: 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',
     redirectPage: 'app.html',
-    loginPage: 'index.html',
     tokenRefreshMarginSeconds: 60,
     searchResultLimit: 12,
     savedSearchCount: 4,
-    savedSearchAlbumsShown: 6,
-    recentAlbumsCount: 12,
+    savedSearchAlbumsShown: 10,
+    recentAlbumsCount: 9,
     throwbackAlbumsCount: 20,
-    jumpBackInAlbumCount: 8,
+    shelfAlbumsAcross: 7,
+    jumpBackInAlbumCount: 10,
     greetingFadeAfterMinutes: 5,
-    otherAlbumsCount: 8,
+    otherAlbumsCount: 10,
     artistAlbumsLookedAtCount: 30,
     greetings: [
       { beforeHour: 12, text: 'Good morning' },
@@ -246,6 +253,9 @@ class VinylSettingsChecker {
       lastOnTheTurntable: 'Last on the turntable',
       noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
       albumRefused: 'Whoops, that album is unplayable.',
+      signInTitle: 'Welcome to Spotify Vinyl',
+      signInText: 'Sign in with Spotify to put a record on. You need a Spotify Premium account.',
+      signInButton: 'Log in with Spotify',
     },
   });
 
@@ -273,13 +283,13 @@ class VinylSettingsChecker {
       spotifyClientId: text('spotifyClientId'),
       spotifyScopes: text('spotifyScopes'),
       redirectPage: text('redirectPage'),
-      loginPage: text('loginPage'),
       tokenRefreshMarginSeconds: whole('tokenRefreshMarginSeconds', 0, 600),
       searchResultLimit: whole('searchResultLimit', 1, 50),
       savedSearchCount: whole('savedSearchCount', 1, 20),
       savedSearchAlbumsShown: whole('savedSearchAlbumsShown', 1, 10),
       recentAlbumsCount: whole('recentAlbumsCount', 1, 100),
       throwbackAlbumsCount: whole('throwbackAlbumsCount', 0, 100),
+      shelfAlbumsAcross: whole('shelfAlbumsAcross', 2, 12),
       jumpBackInAlbumCount: whole('jumpBackInAlbumCount', 1, 50),
       greetingFadeAfterMinutes: whole('greetingFadeAfterMinutes', 0, 1440),
       otherAlbumsCount: whole('otherAlbumsCount', 1, 50),

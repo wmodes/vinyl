@@ -92,6 +92,7 @@ class Turntable {
     this.timers = new Set();
     this.changeListeners = [];
     this.problemListeners = [];
+    this.firstTrack = '';
   }
 
   /** @returns {string} One of Turntable.STATUS. */
@@ -102,6 +103,14 @@ class Turntable {
   /** @returns {Album|null} The album on the turntable. */
   album() {
     return this.currentAlbum;
+  }
+
+  /**
+   * @returns {string} The name of the album's first playable track, the one the needle drops
+   *   on; '' until the album's track list has been read.
+   */
+  firstTrackName() {
+    return this.firstTrack;
   }
 
   /**
@@ -135,6 +144,7 @@ class Turntable {
     this.cancelTimers();
     this.guard.stopWatching();
     this.sounds.stopCrackle();
+    this.firstTrack = '';
     this.setStatus(Turntable.STATUS.STARTING, album);
     if (wasPlaying) {
       await this.device.pause();
@@ -146,13 +156,16 @@ class Turntable {
     if (!deviceId) {
       return this.fail(Turntable.PROBLEM.PLAYER_NOT_READY);
     }
-    const trackUris = await this.api.getAlbumTrackUris(album.id);
+    const tracks = await this.api.getAlbumTracks(album.id);
     if (run !== this.run) {
       return false;
     }
-    if (trackUris.length === 0) {
+    if (tracks.length === 0) {
       return this.fail(Turntable.PROBLEM.ALBUM_UNAVAILABLE);
     }
+    const trackUris = tracks.map((track) => track.uri);
+    this.firstTrack = tracks[0].name;
+    this.setStatus(Turntable.STATUS.STARTING, album);   // tell the listeners the first track
     await this.takeOver(deviceId);
     if (run !== this.run) {
       return false;

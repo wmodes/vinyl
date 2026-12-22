@@ -4,6 +4,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Sign-in happens inside the player: a signed-out visitor sees the player's frame with a sign-in
+  box in the welcome message's style (`SignInPanel`; messages `signInTitle`, `signInText`,
+  `signInButton`). `index.html` now only forwards to `app.html`; `js/auth.js`, `css/auth.css` and
+  the `loginPage` setting are gone. `SignInGuard` takes `onSignInNeeded` instead of a page address.
+- "Other albums" is dealt when the page opens, and dealt again on coming back to Home only if an
+  album was played elsewhere since. An album played from Home replaces just its own card.
+- The shelf rows look like Spotify's: 24px between covers, headings close to their row, title
+  and details at Spotify's sizes, cards that light up on hover. `shelfAlbumsAcross` covers fit
+  across at once and the rest scroll sideways.
+- Recents keeps 9 albums (`recentAlbumsCount`), as many as the sidebar shows.
+- The turntable card on Home shows the year on its own line under the artist.
+- While the needle drops, the control bar shows the album's first song instead of "Dropping the
+  needle…" (`SpotifyApiClient.getAlbumTracks` replaces `getAlbumTrackUris` and returns each
+  track's name). The control bar puts the album and the artist on lines of their own, so a long
+  artist name is no longer cut off.
+- The welcome message is larger (1.3em).
+
 ### Fixed
 - The sign-in page is blank no more: its box stayed hidden by the stylesheet once jQuery's
   `.show()` was replaced (v1.2).

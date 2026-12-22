@@ -1,15 +1,16 @@
 /**
  * OtherAlbumsFinder: finds the "Other albums" row: other albums by the artists in a listener's
- * recents (the choosing is OtherAlbumsDealer's), and keeps it for the visit.
+ * recents (the choosing is OtherAlbumsDealer's).
  *
- * The first time there are recents, it takes their distinct artists, newest first, as many as
- * the row has places (more could never be dealt in), and deals the row. After that the row stays
- * put: each later find() only swaps out, in place, the albums since played (see
- * OtherAlbumsDealer.refill). Artists played since join at the next visit.
+ * deal() shuffles and deals a fresh row (the app deals when the listening has changed since the
+ * last deal): the distinct artists of the recents, newest first, as many as the row has places (more
+ * could never be dealt in), each artist's albums shuffled anew. refill() keeps that row and only
+ * swaps out, in place, the albums since played, from the same deal's piles (see
+ * OtherAlbumsDealer.refill).
  *
  * Each artist's albums are those Spotify's search ranks first (best-known first), asked once per
- * visit and shuffled once. Albums stored before artist IDs were kept get theirs looked up once
- * and saved back to the record keeper.
+ * page visit and kept. Albums stored before artist IDs were kept get theirs looked up once and
+ * saved back to the record keeper.
  *
  * Usable in the browser as a plain script (defines the global OtherAlbumsFinder) and in Node for
  * tests (module.exports). Needs the globals Album, OtherAlbumsDealer and ValueCheck.
@@ -34,39 +35,58 @@ class OtherAlbumsFinder {
       name: 'OtherAlbumsFinder albumsPerArtist', min: 1, max: 200, fallback: 30, strict,
     });
     this.random = random;
-    this.albumsByArtist = new Map();   // artist ID -> Promise<Album[]>, for this visit
-    this.artists = [];                 // the row's artists, as dealt
+    this.albumsByArtist = new Map();   // artist ID -> Promise<Album[]>, for this page visit
+    this.piles = [];                   // the last deal's piles, shuffled, artists newest first
     this.row = [];                     // the row, as dealt and since refilled
-    this.finding = Promise.resolve();  // finds run one at a time, so the row has one history
+    this.working = Promise.resolve();  // deals and refills run one at a time, in order
   }
 
   /**
-   * The row: dealt the first time there are recents, refilled after that.
+   * Shuffle and deal a fresh row, from the artists in the recents now.
    *
    * @returns {Promise<Album[]>}
    */
-  find() {
-    const found = this.finding.then(() => this.findNow());
-    this.finding = found.catch(() => {});
-    return found;
+  deal() {
+    return this.inTurn(async () => {
+      const artists = await this.recentArtists();
+      const albums = await Promise.all(artists.map((artist) => this.albumsOf(artist)));
+      this.piles = albums.map((artistAlbums) => OtherAlbumsDealer.shuffle(artistAlbums, this.random));
+      this.row = OtherAlbumsDealer.deal({ artistAlbums: this.piles, heard: this.heard(), count: this.count });
+      return this.row.slice();
+    });
   }
 
   /**
-   * One find, run after the one before it.
+   * Keep the row, swapping out, in place, the albums since played, from the last deal's piles.
+   * With no row dealt yet, deal one.
    *
    * @returns {Promise<Album[]>}
    */
-  async findNow() {
-    const heard = [...this.records.recents(), ...this.records.throwbacks()];
+  refill() {
     if (this.row.length === 0) {
-      this.artists = await this.recentArtists();
-      const artistAlbums = await Promise.all(this.artists.map((artist) => this.albumsOf(artist)));
-      this.row = OtherAlbumsDealer.deal({ artistAlbums, heard, count: this.count });
-    } else {
-      const artistAlbums = await Promise.all(this.artists.map((artist) => this.albumsOf(artist)));
-      this.row = OtherAlbumsDealer.refill({ row: this.row, artistAlbums, heard });
+      return this.deal();
     }
-    return this.row.slice();
+    return this.inTurn(async () => {
+      this.row = OtherAlbumsDealer.refill({ row: this.row, artistAlbums: this.piles, heard: this.heard() });
+      return this.row.slice();
+    });
+  }
+
+  /**
+   * Run a deal or a refill after the ones before it, so the row has one history.
+   *
+   * @param {Function} work Returns a promise of the row.
+   * @returns {Promise<Album[]>}
+   */
+  inTurn(work) {
+    const done = this.working.then(work);
+    this.working = done.catch(() => {});
+    return done;
+  }
+
+  /** @returns {Album[]} Every album the listener has played (recents and throwbacks). */
+  heard() {
+    return [...this.records.recents(), ...this.records.throwbacks()];
   }
 
   /**
@@ -105,7 +125,7 @@ class OtherAlbumsFinder {
   }
 
   /**
-   * An artist's best-known albums, asked of Spotify and shuffled once per visit.
+   * An artist's best-known albums, in Spotify's order, asked once per page visit.
    *
    * @param {{id: string, name: string}} artist
    * @returns {Promise<Album[]>}
@@ -113,10 +133,7 @@ class OtherAlbumsFinder {
   albumsOf(artist) {
     if (!this.albumsByArtist.has(artist.id)) {
       const albums = this.api.searchArtistAlbums(artist.id, artist.name, this.albumsPerArtist)
-        .then((items) => OtherAlbumsDealer.shuffle(
-          items.map((item) => Album.fromSpotify(item)).filter(Boolean),
-          this.random,
-        ));
+        .then((items) => items.map((item) => Album.fromSpotify(item)).filter(Boolean));
       this.albumsByArtist.set(artist.id, albums);
     }
     return this.albumsByArtist.get(artist.id);

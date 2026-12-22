@@ -4,9 +4,9 @@
  *
  * The rule: deal the artists' unheard albums into the row in turn (newest artist first), one per
  * artist per pass, until the row is full; within an artist, from the top of their pile, in the
- * order given (OtherAlbumsFinder shuffles each pile once per visit). Then sort the row so each
+ * order given (OtherAlbumsFinder shuffles the piles for each deal). Then sort the row so each
  * artist's albums sit together (artists newest first), each artist's oldest release first.
- * Dealt once per visit; after that, refill() swaps out albums as they are played.
+ * Between deals, refill() swaps out albums as they are played.
  *
  * "Unheard" leaves out albums the listener has played, and editions of them: titles that differ
  * only by a bracketed or dashed ending ("Rain Dogs (2023 Remaster)", "Rain Dogs - Deluxe") count

@@ -39,14 +39,15 @@ pause and resume stop and start it abruptly; skipping scratches the record. Afte
 the needle rides the run-out groove and lifts. Your own Spotify shuffle and repeat are set aside
 for the album and put back after.
 
-- `index.html`: the landing page and the Spotify sign-in button (`js/auth.js`, `LoginButton`).
-- `app.html`: the player (`js/app.js`, `VinylApp`, which builds and connects all the parts below).
+- `index.html`: forwards to `app.html`.
+- `app.html`: the player (`js/app.js`, `VinylApp`, which builds and connects all the parts below);
+  signed-out visitors sign in there (`SignInPanel`).
 - `js/config.js`: every setting (sign-in, player, sound files and their cue times, messages), each
   checked when loaded.
 - The record: `Turntable` (plays one album as a record), `AlbumEndGuard` (stops at the album's end,
   before Spotify's Autoplay), `PlaybackSettingsKeeper` and `PlaybackSettings` (the listener's
   shuffle and repeat), `SoundEffects` (the needle, scratch and crackle sounds).
-- Spotify: `SpotifyAuthenticator` (sign-in and tokens), `SignInGuard` (sends signed-out visitors to
+- Spotify: `SpotifyAuthenticator` (sign-in and tokens), `SignInGuard` (asks signed-out visitors to
   sign in), `SpotifyApiClient` (Web API requests), `SpotifyPlaybackDevice` (the page as a player).
 - The page: `TurntableControls` (the control bar), `SearchBox`, `AlbumGrid`, `RecentsList`,
   `HomePanel` (the home page's shelf), `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`;

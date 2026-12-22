@@ -11,7 +11,7 @@ const { LOGIN } = SpotifyAuthenticator;
 
 /** A guard on a fake page, with a fake authenticator. */
 function makeGuard({ result = LOGIN.NONE, signedIn = true, href = 'http://127.0.0.1:8000/app.html' } = {}) {
-  const page = { assigned: [], replaced: [], signedOut: 0 };
+  const page = { asked: 0, replaced: [], signedOut: 0 };
   const auth = {
     completeLogin: async (url) => { page.completedWith = url; return result; },
     isSignedIn: () => signedIn,
@@ -19,9 +19,9 @@ function makeGuard({ result = LOGIN.NONE, signedIn = true, href = 'http://127.0.
   };
   const guard = new SignInGuard({
     auth,
-    loginPage: 'index.html',
+    onSignInNeeded: () => { page.asked += 1; },
     redirectPage: 'app.html',
-    location: { href, assign: (url) => page.assigned.push(url) },
+    location: { href },
     history: { replaceState: (s, t, url) => page.replaced.push(url) },
   });
   return { guard, page };
@@ -30,7 +30,7 @@ function makeGuard({ result = LOGIN.NONE, signedIn = true, href = 'http://127.0.
 test('a signed-in visit stays, and the address is left alone', async () => {
   const { guard, page } = makeGuard();
   assert.equal(await guard.start(), true);
-  assert.deepEqual(page.assigned, []);
+  assert.equal(page.asked, 0);
   assert.deepEqual(page.replaced, []);
   assert.equal(page.completedWith, 'http://127.0.0.1:8000/app.html');
 });
@@ -41,24 +41,25 @@ test('a return from Spotify tidies the code out of the address', async () => {
   assert.deepEqual(page.replaced, ['http://127.0.0.1:8000/app.html']);
 });
 
-test('a refused or failed return also tidies the address, then goes to sign in', async () => {
+test('a refused or failed return also tidies the address, then asks to sign in', async () => {
   for (const result of [LOGIN.DENIED, LOGIN.FAILED]) {
     const { guard, page } = makeGuard({ result, signedIn: false, href: 'http://127.0.0.1:8000/app.html?error=x' });
     assert.equal(await guard.start(), false);
     assert.deepEqual(page.replaced, ['http://127.0.0.1:8000/app.html']);
-    assert.deepEqual(page.assigned, ['http://127.0.0.1:8000/index.html']);
+    assert.equal(page.asked, 1);
   }
 });
 
-test('a visitor who is not signed in goes to the sign-in page', async () => {
+test('a visitor who is not signed in is asked to sign in, and the address is left alone', async () => {
   const { guard, page } = makeGuard({ signedIn: false });
   assert.equal(await guard.start(), false);
-  assert.deepEqual(page.assigned, ['http://127.0.0.1:8000/index.html']);
+  assert.equal(page.asked, 1);
+  assert.deepEqual(page.replaced, []);
 });
 
-test('signOutAndGoToLogin forgets the sign-in, then goes to sign in', () => {
+test('signOutAndAskToSignIn forgets the sign-in, then asks to sign in', () => {
   const { guard, page } = makeGuard();
-  guard.signOutAndGoToLogin();
+  guard.signOutAndAskToSignIn();
   assert.equal(page.signedOut, 1);
-  assert.deepEqual(page.assigned, ['http://127.0.0.1:8000/index.html']);
+  assert.equal(page.asked, 1);
 });

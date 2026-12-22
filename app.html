@@ -23,6 +23,7 @@
     <script src="js/other-albums-dealer.js" defer></script>
     <script src="js/other-albums-finder.js" defer></script>
     <script src="js/sign-in-guard.js" defer></script>
+    <script src="js/sign-in-panel.js" defer></script>
     <script src="js/dom-builder.js" defer></script>
     <script src="js/album-grid.js" defer></script>
     <script src="js/recents-list.js" defer></script>
@@ -204,6 +205,12 @@
                 <h1 class="greeting-title">
                 </h1>
               </div>
+              <!-- SignInPanel: shown to listeners who are not signed in; its words are in the settings. -->
+              <div id="sign-in" class="message-box" style="display:none">
+                <h2 class="main-panel-title-2"><span class="title sign-in-title"></span></h2>
+                <p class="welcome-message sign-in-text"></p>
+                <button class="sign-in-button" type="button"></button>
+              </div>
               <!-- The shelf (HomePanel): the album on the turntable, then "Other albums" and "Jump back in". -->
               <div id="shelf-turntable" class="shelf-section" style="display:none">
                 <h2 class="main-panel-title-2"><span class="title shelf-turntable-label"></span></h2>
@@ -212,6 +219,7 @@
                   <div class="turntable-card-info">
                     <div class="turntable-card-name"></div>
                     <div class="turntable-card-artist"></div>
+                    <div class="turntable-card-year"></div>
                   </div>
                 </div>
               </div>
@@ -229,7 +237,7 @@
                   <div id="throwback-list" class="shelf-row">
                   </div>
               </div>
-              <div id="welcome" style="display:none">
+              <div id="welcome" class="message-box" style="display:none">
                 <button class="welcome-dismiss" type="button" title="Close" aria-label="Close the welcome">&times;</button>
                 <h2 class="welcome-title main-panel-title-2">
                   <span class="title">Welcome to Spotify Vinyl</span>

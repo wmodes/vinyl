@@ -15,7 +15,7 @@ const GREETINGS = [
   { beforeHour: 24, text: 'Good evening' },
 ];
 const LABELS = { onTheTurntable: 'On the turntable', lastOnTheTurntable: 'Last on the turntable' };
-const RAIN_DOGS = new Album({ id: '51CvLH7MxsLuFgTwVvzApx', name: 'Rain Dogs', artist: 'Tom Waits', imageUrl: 'cover' });
+const RAIN_DOGS = new Album({ id: '51CvLH7MxsLuFgTwVvzApx', name: 'Rain Dogs', artist: 'Tom Waits', imageUrl: 'cover', year: '1985' });
 
 /** A Storage-like map; can be made to fail. */
 class FakeStorage {
@@ -51,7 +51,7 @@ function makePanel({ storage = new FakeStorage(), hour = 9 } = {}) {
   const page = {
     greeting: element(),
     greetingBox: element(),
-    card: { section: element(), label: element(), card: element(), cover: element(), name: element(), artist: element() },
+    card: { section: element(), label: element(), card: element(), cover: element(), name: element(), artist: element(), year: element() },
     jumpBackIn: element(),
     jumpBackInGrid: grid(),
     otherAlbums: element(),
@@ -104,6 +104,7 @@ test('the album on the turntable shows on the card, which does not play it again
   assert.equal(visible(page.card.section), true);
   assert.equal(page.card.label.textContent, 'On the turntable');
   assert.equal(page.card.name.textContent, 'Rain Dogs');
+  assert.equal(page.card.year.textContent, '1985');
   assert.equal(page.card.artist.textContent, 'Tom Waits');
   assert.equal(page.card.cover.src, 'cover');
   assert.equal(page.card.card.classList.contains('playable'), false);

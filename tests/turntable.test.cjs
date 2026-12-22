@@ -65,7 +65,7 @@ function makeTurntable() {
   };
   const api = {
     tracks: TRACKS,
-    getAlbumTrackUris: async () => api.tracks,
+    getAlbumTracks: async () => api.tracks.map((uri) => ({ uri, name: `name of ${uri}` })),
     getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
     transferPlayback: async () => true,
     applySettings: async () => true,
@@ -296,4 +296,17 @@ test('a refusal that arrives after the crackle started stops it, and the album e
   await t.clock.advance(70000);
   assert.ok(!t.what().includes('music paused'));
   assert.ok(!t.what().includes('sound lift'));
+});
+
+test('the first playable track\'s name is known while the needle drops, and the listeners hear of it', async () => {
+  const t = makeTurntable();
+  t.api.tracks = ['spotify:track:b', 'spotify:track:c'];
+  const told = [];
+  t.turntable.onChange((status) => told.push([status, t.turntable.firstTrackName()]));
+  assert.equal(t.turntable.firstTrackName(), '');
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
+  assert.deepEqual(told.at(-1), [Turntable.STATUS.STARTING, 'name of spotify:track:b']);
+  assert.deepEqual(told[0], [Turntable.STATUS.STARTING, '']);
 });

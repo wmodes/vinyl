@@ -137,16 +137,16 @@ class SpotifyApiClient {
   }
 
   /**
-   * The album's track URIs in album order, following Spotify's pages.
+   * The album's playable tracks in album order, following Spotify's pages.
    *
    * @param {string} albumId A Spotify album ID.
-   * @returns {Promise<string[]>} Empty on failure.
+   * @returns {Promise<{uri: string, name: string}[]>} Empty on failure.
    */
-  async getAlbumTrackUris(albumId) {
+  async getAlbumTracks(albumId) {
     if (!this.isId(albumId, 'album ID')) {
       return [];
     }
-    const uris = [];
+    const tracks = [];
     // With the listener's country (from_token), Spotify marks tracks that cannot be played there
     // (removed, or not licensed) with is_playable: false; those are left out.
     let path = `/albums/${albumId}/tracks?limit=50&market=from_token`;
@@ -155,12 +155,12 @@ class SpotifyApiClient {
       if (!reply.ok || !reply.data || !Array.isArray(reply.data.items)) {
         return [];
       }
-      uris.push(...reply.data.items
+      tracks.push(...reply.data.items
         .filter((item) => item && item.is_playable !== false && typeof item.uri === 'string')
-        .map((item) => item.uri));
+        .map((item) => ({ uri: item.uri, name: typeof item.name === 'string' ? item.name : '' })));
       path = reply.data.next ? reply.data.next.replace(SpotifyApiClient.API_URL, '') : null;
     }
-    return uris;
+    return tracks;
   }
 
   /**

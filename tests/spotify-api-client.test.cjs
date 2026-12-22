@@ -47,32 +47,34 @@ test('requests carry the bearer token and a JSON body', async () => {
   assert.deepEqual(fetchFn.calls[0].body, { device_ids: ['dev1'], play: false });
 });
 
-test('getAlbumTrackUris follows pages and keeps album order', async () => {
+test('getAlbumTracks follows pages and keeps album order', async () => {
   const fetchFn = fakeFetch(
-    { status: 200, json: { items: [{ uri: 't1' }, { uri: 't2' }], next: `${API}/albums/${ALBUM}/tracks?offset=2&limit=2` } },
-    { status: 200, json: { items: [{ uri: 't3' }], next: null } },
+    { status: 200, json: { items: [{ uri: 't1', name: 'One' }, { uri: 't2', name: 'Two' }], next: `${API}/albums/${ALBUM}/tracks?offset=2&limit=2` } },
+    { status: 200, json: { items: [{ uri: 't3', name: 'Three' }], next: null } },
   );
   const { api } = makeClient({ fetchFn });
-  assert.deepEqual(await api.getAlbumTrackUris(ALBUM), ['t1', 't2', 't3']);
+  assert.deepEqual(await api.getAlbumTracks(ALBUM), [
+    { uri: 't1', name: 'One' }, { uri: 't2', name: 'Two' }, { uri: 't3', name: 'Three' },
+  ]);
   assert.equal(fetchFn.calls[0].url, `${API}/albums/${ALBUM}/tracks?limit=50&market=from_token`);
   assert.equal(fetchFn.calls[1].url, `${API}/albums/${ALBUM}/tracks?offset=2&limit=2`);
 });
 
-test('getAlbumTrackUris gives an empty list when a page fails', async (t) => {
+test('getAlbumTracks gives an empty list when a page fails', async (t) => {
   t.mock.method(console, 'warn', () => {});
   const fetchFn = fakeFetch(
     { status: 200, json: { items: [{ uri: 't1' }], next: `${API}/albums/${ALBUM}/tracks?offset=1` } },
     { status: 500 },
   );
   const { api } = makeClient({ fetchFn });
-  assert.deepEqual(await api.getAlbumTrackUris(ALBUM), []);
+  assert.deepEqual(await api.getAlbumTracks(ALBUM), []);
 });
 
-test('getAlbumTrackUris refuses a bad album ID without a request', async (t) => {
+test('getAlbumTracks refuses a bad album ID without a request', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const fetchFn = fakeFetch();
   const { api } = makeClient({ fetchFn });
-  assert.deepEqual(await api.getAlbumTrackUris('../me'), []);
+  assert.deepEqual(await api.getAlbumTracks('../me'), []);
   assert.equal(fetchFn.calls.length, 0);
   assert.equal(warn.mock.callCount(), 1);
 });
@@ -159,7 +161,7 @@ test('without a token: no request, onSignedOut is called', async (t) => {
 test('strict raises on a failed request and on a bad album ID', async () => {
   const { api } = makeClient({ fetchFn: fakeFetch({ status: 500 }), strict: true });
   await assert.rejects(api.request('GET', '/me/player'), /failed: 500/);
-  await assert.rejects(api.getAlbumTrackUris('bad'), TypeError);
+  await assert.rejects(api.getAlbumTracks('bad'), TypeError);
 });
 
 test('a bad getAccessToken falls back to signed out, with a warning', async (t) => {
@@ -304,7 +306,7 @@ test('a failed request\'s warning carries Spotify\'s own reason, when it gives o
   assert.match(said[3], /failed: 429 \(RATE\)$/);
 });
 
-test('getAlbumTrackUris leaves out tracks Spotify marks as not playable', async () => {
+test('getAlbumTracks leaves out tracks Spotify marks as not playable', async () => {
   const items = [
     { uri: 't1', is_playable: false, restrictions: { reason: 'market' } },
     { uri: 't2', is_playable: true },
@@ -313,7 +315,9 @@ test('getAlbumTrackUris leaves out tracks Spotify marks as not playable', async 
     null,
   ];
   const { api } = makeClient({ fetchFn: fakeFetch({ status: 200, json: { items } }) });
-  assert.deepEqual(await api.getAlbumTrackUris(ALBUM), ['t2', 't3']);
+  assert.deepEqual((await api.getAlbumTracks(ALBUM)).map((track) => track.uri), ['t2', 't3']);
+  assert.equal((await makeClient({ fetchFn: fakeFetch({ status: 200, json: { items: [{ uri: 't9', name: 7 }] } }) }).api
+    .getAlbumTracks(ALBUM))[0].name, '');
 });
 
 test('playAlbum starts at the track it is given, by its URI', async () => {

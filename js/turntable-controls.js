@@ -68,8 +68,9 @@ class TurntableControls {
     this.cover.alt = '';
     this.track = el('div', 'tc-track');
     this.albumLine = el('div', 'tc-album');
+    this.artistLine = el('div', 'tc-artist');
     const info = el('div', 'tc-info');
-    info.append(this.track, this.albumLine);
+    info.append(this.track, this.albumLine, this.artistLine);
 
     this.pauseButton = DomBuilder.button('tc-pause', 'Pause', TurntableControls.ICONS.pause);
     this.pauseButton.addEventListener('click', () => this.togglePause());
@@ -150,9 +151,10 @@ class TurntableControls {
     }
     this.cover.src = album && album.imageUrl ? album.imageUrl : '';
     this.cover.style.visibility = album && album.imageUrl ? 'visible' : 'hidden';
-    this.albumLine.textContent = album ? `${album.name} — ${album.artist}` : '';
+    this.albumLine.textContent = album ? album.name : '';
+    this.artistLine.textContent = album ? album.artist : '';
     if (status === S.STARTING) {
-      this.track.textContent = 'Dropping the needle…';
+      this.track.textContent = this.turntable.firstTrackName();
       this.showProgress(0, 0);
     } else if (!album) {
       this.track.textContent = '';

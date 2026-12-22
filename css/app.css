@@ -623,21 +623,40 @@ button[data-ctr="turntable"] {
 /* A shelf row (HomePanel): one line of covers that scrolls sideways when wider than the
    screen, so a row's album count (in the settings) never depends on the screen size. */
 .shelf-row {
+  /* Covers in one line that scrolls sideways, Spotify-style; shelfAlbumsAcross of them fit the
+     width at once (the app sets --shelf-albums-across). The negative margin lines the covers,
+     not their cards' padding, up with the heading. */
+  --across: var(--shelf-albums-across, 7);
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: clamp(140px, 18vw, 200px);
-  gap: 24px;
+  grid-auto-columns: max(140px, calc(100% / var(--across)));
+  gap: 0;
+  margin: 0 -12px;
+  padding-bottom: 8px;
   overflow-x: auto;
-  padding-bottom: 12px;
-  scroll-snap-type: x proximity;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+/* The scrollbar shows only while the pointer is over the row. */
+.shelf-row:hover {
+  scrollbar-color: #5a5a5a transparent;
 }
 
 .shelf-row > .album {
   scroll-snap-align: start;
+  scroll-margin-left: 12px;
 }
 
 .shelf-section {
   margin-bottom: 16px;
+}
+
+/* A section's heading sits close over its covers, as Spotify's do (the cards' own padding
+   gives the rest of the space). */
+.shelf-section > h2 {
+  margin: 16px 0 4px;
 }
 
 /* The greeting fades (1 s), then its space closes up (0.6 s), when HomePanel adds greeting-gone
@@ -647,11 +666,10 @@ button[data-ctr="turntable"] {
   transition: opacity 1s ease-out, height 0.6s ease-in-out 1s;
 }
 
-/* The Browse panel's saved searches: one matrix of covers, a row per search. Rows are as far
-   apart as covers are (each row's own 12px padding plus this). */
+/* The Browse panel's saved searches: a row of covers per search, one above the other. */
 #saved-search-rows {
   display: grid;
-  row-gap: 12px;
+  row-gap: 8px;
 }
 
 /* The Browse panel's line when no searches are saved yet. */
@@ -703,104 +721,107 @@ button[data-ctr="turntable"] {
   text-overflow: ellipsis;
 }
 
-.turntable-card-artist {
+.turntable-card-artist,
+.turntable-card-year {
   margin-top: 8px;
   font-size: 1rem;
   color: #b3b3b3;
 }
 
+.turntable-card-year {
+  margin-top: 4px;
+}
+
+/* A cover card in a row, Spotify-style: no box until the pointer is over it; a rounded,
+   shadowed cover; the title and details up to two lines each; the play button rises on hover. */
 .shelf-row>.album {
-  -webkit-box-flex: 1;
-  background: #181818;
-  -ms-flex: 1;
-  flex: 1;
-  isolation: isolate;
-  padding: 16px;
   position: relative;
-  -webkit-transition: background-color .3s ease;
-  transition: background-color .3s ease;
+  padding: 12px;
+  border-radius: 8px;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 0.3s ease;
 }
 
 .shelf-row>.album:hover {
-  background: #282828;
-}
-
-.shelf-row>.album {
-  padding: 16px;
-  transition: all 0.5s;
-}
-
-.shelf-row>.album:hover {
-  background: #282828;
+  background-color: #1f1f1f;
 }
 
 .shelf-row>.album .image {
   position: relative;
   width: 100%;
+  margin-bottom: 8px;
 }
 
 .shelf-row>.album img {
+  display: block;
   width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+}
+
+.shelf-row>.album .name,
+.shelf-row>.album .more {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.4;
 }
 
 .shelf-row>.album .name {
   font-size: 1rem;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  font-weight: 400;
+  color: #fff;
 }
 
 .shelf-row>.album .more {
-  margin-top: 10px;
+  margin-top: 2px;
   font-size: 0.875rem;
-  color: #b3b3b3;
   font-weight: 400;
+  color: #b3b3b3;
 }
 
 .shelf-row>.album button {
-  opacity: 0;
-  pointer-events: auto;
   position: absolute;
   right: 8px;
-  bottom: 0;
-  border: 0;
-  margin: 0;
-  padding: 0;
-  vertical-align: baseline;
+  bottom: 8px;
   z-index: 1;
-  background-color: #1ed760;
-  color: #000;
-  border-radius: 500px;
-  min-block-size: 48px;
-  -webkit-box-align: center;
+  display: flex;
   align-items: center;
-  -webkit-box-pack: center;
   justify-content: center;
   inline-size: 48px;
   block-size: 48px;
-  transition: all 0.5s;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 500px;
+  background-color: #1ed760;
+  color: #000;
+  box-shadow: 0 8px 8px rgba(0, 0, 0, 0.3);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.3s ease, transform 0.3s ease, background-color 0.1s;
 }
 
 .shelf-row>.album:hover button {
   opacity: 1;
-  bottom: 8px;
+  transform: translateY(0);
 }
 
 .shelf-row>.album button:hover {
-  background-color: #1fdf64;
+  background-color: #3be477;
   transform: scale(1.04);
-}
-
-.shelf-row .throwback-item {
-  cursor: pointer;
 }
 
 /*
   * WECOME MESSAGE
   */  
 
-#welcome {
+/* A message box on the home page: the welcome, and the sign-in box. */
+.message-box {
   position: relative;
   background-color: #242424;
   border: 0;
@@ -810,7 +831,40 @@ button[data-ctr="turntable"] {
 }
 
 .welcome-message {
-  font-size: 1.5em;
+  font-size: 1.3em;
+}
+
+/* The sign-in box's button, in Spotify's green. */
+.sign-in-button {
+  background-color: #1ed760;
+  color: #000;
+  border: 0;
+  border-radius: 500px;
+  padding: 14px 32px;
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.1s, background-color 0.1s;
+}
+
+.sign-in-button:hover {
+  background-color: #3be477;
+  transform: scale(1.04);
+}
+
+/* Signed out (SignInPanel): only the frame, the greeting and the sign-in box show. */
+body.signed-out #search-panel,
+body.signed-out #control-panel,
+body.signed-out #recents-panel,
+body.signed-out #player-panel,
+body.signed-out .shelf-section,
+body.signed-out #welcome {
+  display: none;
+}
+
+/* Signed out there is no control bar, so the main column runs to the bottom. */
+body.signed-out #right-panel {
+  height: 100%;
 }
 
 /* The welcome's close button (HomePanel), in its top-right corner. */
@@ -867,7 +921,7 @@ button[data-ctr="turntable"] {
   min-width: 0;
 }
 
-.tc-track, .tc-album {
+.tc-track, .tc-album, .tc-artist {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -877,7 +931,7 @@ button[data-ctr="turntable"] {
   font-size: 14px;
 }
 
-.tc-album {
+.tc-album, .tc-artist {
   font-size: 12px;
   color: var(--text-subdued);
 }

@@ -22,20 +22,28 @@ class VinylApp {
     this.win = win;
   }
 
-  /** Build the parts, connect them, and start. */
-  start() {
+  /**
+   * Build the parts, connect them, and start. A listener who is not signed in sees the sign-in
+   * box, and nothing is asked of Spotify.
+   *
+   * @returns {Promise<void>}
+   */
+  async start() {
     this.startDebugLog();
     this.buildServices();
     this.buildTurntable();
     this.buildViews();
     this.listenForProblems();
     this.logToDebugLog();
-    this.signIn.start();
+    this.showShelf();   // the greeting, signed in or not (the stylesheet hides the rest when not)
+    if (!(await this.signIn.start())) {
+      return;
+    }
     this.sounds.load();
     this.turntable.onChange(() => this.showShelf());
     this.home.fadeGreetingAfter(this.config.greetingFadeAfterMinutes * 60 * 1000);
     this.showShelf();
-    this.findOtherAlbums();
+    this.showOtherAlbums('deal');
     this.recents.show(this.records.recents());
     this.browse.showSaved(this.searches.searches());
   }
@@ -88,14 +96,14 @@ class VinylApp {
     });
     this.signIn = new SignInGuard({
       auth: this.auth,
-      loginPage: config.loginPage,
+      onSignInNeeded: () => this.askToSignIn(),
       redirectPage: config.redirectPage,
       location: win.location,
       history: win.history,
     });
     this.api = new SpotifyApiClient({
       getAccessToken: () => this.auth.getAccessToken(),
-      onSignedOut: () => this.signIn.goToLogin(),
+      onSignedOut: () => this.signIn.askToSignIn(),
     });
     this.searches = new SearchKeeper({
       storage: win.localStorage,
@@ -113,6 +121,8 @@ class VinylApp {
       albumsPerArtist: config.artistAlbumsLookedAtCount,
     });
     this.otherAlbumsRequest = 0;   // the latest search for "Other albums"; older answers are dropped
+    this.panelShowing = 'home';    // the page opens on the home page
+    this.otherAlbumsStale = false; // an album was played away from the home page since the deal
   }
 
   /** The Spotify player, the sounds, and the turntable that plays the record. */
@@ -160,6 +170,7 @@ class VinylApp {
   buildViews() {
     const { config, win } = this;
     const doc = win.document;
+    doc.documentElement.style.setProperty('--shelf-albums-across', String(config.shelfAlbumsAcross));
     const pick = (album) => this.playAlbum(album);
     this.browse = new BrowsePanel({
       saved: doc.getElementById('saved-searches'),
@@ -172,6 +183,16 @@ class VinylApp {
     });
     doc.querySelector('.saved-searches-hint').textContent = config.messages.noSavedSearches;
     this.recents = new RecentsList({ container: doc.getElementById('recent-list'), onPick: pick });
+    const signInBox = doc.getElementById('sign-in');
+    this.signInPanel = new SignInPanel({
+      page: doc.body,
+      box: signInBox,
+      title: signInBox.querySelector('.sign-in-title'),
+      text: signInBox.querySelector('.sign-in-text'),
+      button: signInBox.querySelector('.sign-in-button'),
+      words: { title: config.messages.signInTitle, text: config.messages.signInText, button: config.messages.signInButton },
+      onSignIn: () => this.auth.beginLogin(),
+    });
     const card = doc.getElementById('shelf-turntable');
     this.home = new HomePanel({
       greeting: doc.querySelector('.greeting-title'),
@@ -183,6 +204,7 @@ class VinylApp {
         cover: card.querySelector('.turntable-card-cover'),
         name: card.querySelector('.turntable-card-name'),
         artist: card.querySelector('.turntable-card-artist'),
+        year: card.querySelector('.turntable-card-year'),
       },
       jumpBackIn: doc.getElementById('throwbacks'),
       jumpBackInGrid: new AlbumGrid({ container: doc.getElementById('throwback-list'), onPick: pick, showYear: false }),
@@ -245,7 +267,7 @@ class VinylApp {
     this.device.onError((kind) => {
       if (kind === 'authentication_error') {
         // The stored sign-in lacks a permission the player needs: sign in again.
-        this.signIn.signOutAndGoToLogin();
+        this.signIn.signOutAndAskToSignIn();
       } else if (byKind[kind]) {
         this.controls.showMessage(byKind[kind]);
       }
@@ -266,7 +288,11 @@ class VinylApp {
     this.records.add(album);
     this.recents.show(this.records.recents());
     this.showShelf();
-    this.findOtherAlbums();
+    if (this.panelShowing === 'home') {
+      this.showOtherAlbums('refill');
+    } else {
+      this.otherAlbumsStale = true;
+    }
   }
 
   /**
@@ -285,18 +311,26 @@ class VinylApp {
   }
 
   /**
-   * Find "Other albums" and show them. Runs when the recents change; the finder deals the row
-   * once per visit, then only swaps out, in place, the albums played from it.
+   * Show "Other albums": a fresh deal when the page opens and when the listener comes back to the
+   * home page after playing an album elsewhere; a refill (only the albums since played swapped
+   * out, in place) when an album is played on the home page.
    *
+   * @param {'deal'|'refill'} how
    * @returns {Promise<void>}
    */
-  async findOtherAlbums() {
+  async showOtherAlbums(how) {
     this.otherAlbumsRequest += 1;
     const request = this.otherAlbumsRequest;
-    const albums = await this.otherAlbumsFinder.find();
+    const albums = await (how === 'deal' ? this.otherAlbumsFinder.deal() : this.otherAlbumsFinder.refill());
     if (request === this.otherAlbumsRequest) {
       this.home.showOtherAlbums(albums);
     }
+  }
+
+  /** Show the sign-in box on the home page, in place of everything that needs a sign-in. */
+  askToSignIn() {
+    this.signInPanel.show();
+    this.panels.show('home');
   }
 
   /**
@@ -324,13 +358,19 @@ class VinylApp {
 
   /**
    * A panel was shown: the Browse panel before the visit's first search puts the cursor in the
-   * search field.
+   * search field; coming to the home page deals "Other albums" afresh when an album was played
+   * away from it since the last deal (otherwise the row stays as it was).
    *
    * @param {string} name
    */
   panelShown(name) {
     if (name === 'albums' && !this.browse.hasResults()) {
       this.searchBox.focus();
+    }
+    this.panelShowing = name;
+    if (name === 'home' && this.otherAlbumsStale && !this.signInPanel.isShowing()) {
+      this.otherAlbumsStale = false;
+      this.showOtherAlbums('deal');
     }
   }
 }

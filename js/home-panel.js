@@ -19,7 +19,7 @@ class HomePanel {
    * @param {HTMLElement} options.greeting Where the greeting goes.
    * @param {HTMLElement} options.greetingBox The greeting's whole box, which fades and closes up.
    * @param {object} options.turntableCard The album-on-the-turntable card's parts: section,
-   *   label, card, cover (an img), name, artist.
+   *   label, card, cover (an img), name, artist, year.
    * @param {HTMLElement} options.jumpBackIn The "Jump back in" section.
    * @param {AlbumGrid} options.jumpBackInGrid Shows "Jump back in".
    * @param {HTMLElement} options.otherAlbums The "Other albums" section.
@@ -111,6 +111,7 @@ class HomePanel {
     parts.cover.alt = `${album.name} album art`;
     parts.name.textContent = album.name;
     parts.artist.textContent = album.artist;
+    parts.year.textContent = album.year;
     parts.card.classList.toggle('playable', this.cardPlayable);
     parts.card.title = this.cardPlayable ? `Play ${album.name}` : '';
   }
