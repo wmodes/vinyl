@@ -48,32 +48,41 @@ class SpotifyApiClient {
   }
 
   /**
-   * Search Spotify's albums. Spotify gives at most 10 results per request, so a larger limit is
-   * asked for in pages of 10.
+   * Search Spotify's albums, leaving out singles (Spotify files EPs as singles too). Spotify
+   * gives at most 10 results per request, so a larger limit is asked for in pages of 10, and more
+   * pages are read while singles leave the results short, up to a maximum.
    *
    * @param {string} query What to search for.
    * @param {number} limit How many albums to return at most, from 1 to 50.
+   * @param {number} maxLookedAt At most this many search results are read, singles included,
+   *   from 1 to 200.
    * @returns {Promise<object[]>} Spotify's album items; those read before a failure, or none.
    */
-  async searchAlbums(query, limit) {
+  async searchAlbums(query, limit, maxLookedAt) {
     if (typeof query !== 'string' || query.trim() === '') {
       return [];
     }
     const checkedLimit = ValueCheck.wholeNumber(limit, {
       name: 'SpotifyApiClient search limit', min: 1, max: 50, fallback: 10, strict: this.strict,
     });
+    const checkedMax = ValueCheck.wholeNumber(maxLookedAt, {
+      name: 'SpotifyApiClient search results looked at', min: 1, max: 200, fallback: 30, strict: this.strict,
+    });
     const items = [];
-    while (items.length < checkedLimit) {
-      const pageSize = Math.min(SpotifyApiClient.SEARCH_PAGE_SIZE, checkedLimit - items.length);
+    let looked = 0;
+    while (items.length < checkedLimit && looked < checkedMax) {
+      const pageSize = Math.min(SpotifyApiClient.SEARCH_PAGE_SIZE, checkedLimit - items.length,
+        checkedMax - looked);
       const params = new URLSearchParams({
-        q: query.trim(), type: 'album', limit: String(pageSize), offset: String(items.length),
+        q: query.trim(), type: 'album', limit: String(pageSize), offset: String(looked),
       });
       const reply = await this.request('GET', `/search?${params}`);
       const page = reply.ok && reply.data && reply.data.albums ? reply.data.albums.items : null;
       if (!Array.isArray(page)) {
         break;
       }
-      items.push(...page);
+      looked += page.length;
+      items.push(...page.filter((item) => item && item.album_type !== 'single'));
       if (page.length < pageSize) {
         break;   // Spotify has no more
       }
@@ -140,7 +149,8 @@ class SpotifyApiClient {
    * The album's playable tracks in album order, following Spotify's pages.
    *
    * @param {string} albumId A Spotify album ID.
-   * @returns {Promise<{uri: string, name: string}[]>} Empty on failure.
+   * @returns {Promise<{uri: string, name: string, artist: string}[]>} Empty on failure; `artist`
+   *   is the track's artists' names (see artistNames).
    */
   async getAlbumTracks(albumId) {
     if (!this.isId(albumId, 'album ID')) {
@@ -157,7 +167,11 @@ class SpotifyApiClient {
       }
       tracks.push(...reply.data.items
         .filter((item) => item && item.is_playable !== false && typeof item.uri === 'string')
-        .map((item) => ({ uri: item.uri, name: typeof item.name === 'string' ? item.name : '' })));
+        .map((item) => ({
+          uri: item.uri,
+          name: typeof item.name === 'string' ? item.name : '',
+          artist: SpotifyApiClient.artistNames(item.artists),
+        })));
       path = reply.data.next ? reply.data.next.replace(SpotifyApiClient.API_URL, '') : null;
     }
     return tracks;
@@ -259,6 +273,23 @@ class SpotifyApiClient {
       return this.failure(`Spotify ${endpoint} failed: ${response.status}${why ? ` (${why})` : ''}`, response.status);
     }
     return { ok: true, status: response.status, data: SpotifyApiClient.parseJson(await response.text()) };
+  }
+
+  /**
+   * A track's artists as one line: their names in Spotify's order, separated by commas. Spotify
+   * describes artists the same way in the Web API and in the Playback SDK's player state.
+   *
+   * @param {{name: string}[]} artists Spotify's artists.
+   * @returns {string} '' when there are none.
+   */
+  static artistNames(artists) {
+    if (!Array.isArray(artists)) {
+      return '';
+    }
+    return artists
+      .map((artist) => (artist && typeof artist.name === 'string' ? artist.name : ''))
+      .filter((name) => name !== '')
+      .join(', ');
   }
 
   /**

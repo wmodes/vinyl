@@ -18,9 +18,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The turntable card on Home shows the year on its own line under the artist.
 - While the needle drops, the control bar shows the album's first song instead of "Dropping the
   needle…" (`SpotifyApiClient.getAlbumTracks` replaces `getAlbumTrackUris` and returns each
-  track's name). The control bar puts the album and the artist on lines of their own, so a long
-  artist name is no longer cut off.
+  track's name). The control bar puts each line of its text on a line of its own, so a long
+  name is no longer cut off.
 - The welcome message is larger (1.3em).
+- The control bar's lines are the song, the song's artists (all of them, from the track, not
+  the album), then the album (`SpotifyApiClient.artistNames`; `Turntable.firstTrack()` replaces
+  `firstTrackName()` and gives the first song's artists too).
+- Browse's past searches show each album once: a row skips albums shown in a row above it and
+  takes its search's next albums instead (`BrowsePanel.rowsOf`).
+
+### Removed
+- Singles (and EPs, which Spotify files as singles) are left out of search results; a search
+  reads on, up to `searchResultsLookedAtCount` results, to make up for them.
 
 ### Fixed
 - The sign-in page is blank no more: its box stayed hidden by the stylesheet once jQuery's

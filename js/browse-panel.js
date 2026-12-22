@@ -29,12 +29,14 @@ class BrowsePanel {
   }
 
   /**
-   * Show the saved searches, newest first, or the hint when there are none.
+   * Show the saved searches, newest first, or the hint when there are none. An album shows once
+   * (see rowsOf).
    *
    * @param {{query: string, albums: Album[]}[]} searches
    */
   showSaved(searches) {
-    this.savedRows.replaceChildren(...searches.map((search) => this.row(search)));
+    const rows = BrowsePanel.rowsOf(searches, this.albumsPerRow);
+    this.savedRows.replaceChildren(...rows.map((albums) => this.row(albums)));
     BrowsePanel.reveal(this.hint, searches.length === 0);
     BrowsePanel.reveal(this.saved, true);
     BrowsePanel.reveal(this.results, false);
@@ -57,14 +59,36 @@ class BrowsePanel {
   }
 
   /**
-   * One saved search's row: its top albums.
+   * The saved searches' rows, newest search first, each with at most `perRow` of its albums in
+   * its own order. An album shows once: one already in a row above is skipped, and the row takes
+   * the search's next album in its place. A search left with no albums has no row.
    *
-   * @param {{query: string, albums: Album[]}} search
+   * @param {{query: string, albums: Album[]}[]} searches
+   * @param {number} perRow
+   * @returns {Album[][]}
+   */
+  static rowsOf(searches, perRow) {
+    const shown = new Set();
+    const rows = [];
+    for (const search of searches) {
+      const row = search.albums.filter((album) => !shown.has(album.id)).slice(0, perRow);
+      row.forEach((album) => shown.add(album.id));
+      if (row.length > 0) {
+        rows.push(row);
+      }
+    }
+    return rows;
+  }
+
+  /**
+   * One row of covers.
+   *
+   * @param {Album[]} albums
    * @returns {HTMLElement}
    */
-  row(search) {
+  row(albums) {
     const covers = DomBuilder.element('div', 'shelf-row');
-    this.makeGrid(covers).show(search.albums.slice(0, this.albumsPerRow));
+    this.makeGrid(covers).show(albums);
     return covers;
   }
 
@@ -77,4 +101,8 @@ class BrowsePanel {
   static reveal(element, visible) {
     element.style.display = visible ? '' : 'none';
   }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = BrowsePanel;
 }

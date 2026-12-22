@@ -65,7 +65,7 @@ function makeTurntable() {
   };
   const api = {
     tracks: TRACKS,
-    getAlbumTracks: async () => api.tracks.map((uri) => ({ uri, name: `name of ${uri}` })),
+    getAlbumTracks: async () => api.tracks.map((uri) => ({ uri, name: `name of ${uri}`, artist: `artist of ${uri}` })),
     getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
     transferPlayback: async () => true,
     applySettings: async () => true,
@@ -302,11 +302,14 @@ test('the first playable track\'s name is known while the needle drops, and the 
   const t = makeTurntable();
   t.api.tracks = ['spotify:track:b', 'spotify:track:c'];
   const told = [];
-  t.turntable.onChange((status) => told.push([status, t.turntable.firstTrackName()]));
-  assert.equal(t.turntable.firstTrackName(), '');
+  t.turntable.onChange((status) => told.push([status, t.turntable.firstTrack()]));
+  assert.deepEqual(t.turntable.firstTrack(), { name: '', artist: '' });
   t.turntable.playAlbum(ALBUM);
   await settle();
   assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
-  assert.deepEqual(told.at(-1), [Turntable.STATUS.STARTING, 'name of spotify:track:b']);
-  assert.deepEqual(told[0], [Turntable.STATUS.STARTING, '']);
+  assert.deepEqual(told.at(-1), [Turntable.STATUS.STARTING,
+    { name: 'name of spotify:track:b', artist: 'artist of spotify:track:b' }]);
+  assert.deepEqual(told[0], [Turntable.STATUS.STARTING, { name: '', artist: '' }]);
+  t.turntable.firstTrack().name = 'changed';
+  assert.equal(t.turntable.firstTrack().name, 'name of spotify:track:b');   // a copy
 });

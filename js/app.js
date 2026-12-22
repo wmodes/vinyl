@@ -340,7 +340,8 @@ class VinylApp {
    * @returns {Promise<Album[]>}
    */
   async searchAlbums(query) {
-    const items = await this.api.searchAlbums(query, this.config.searchResultLimit);
+    const items = await this.api.searchAlbums(query, this.config.searchResultLimit,
+      this.config.searchResultsLookedAtCount);
     return items.map((item) => Album.fromSpotify(item)).filter(Boolean);
   }
 

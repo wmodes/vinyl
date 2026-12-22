@@ -29,6 +29,9 @@ class Turntable {
   });
 
   /** Problems reported to onProblem listeners. */
+  /** The first track before the album's track list has been read. */
+  static NO_TRACK = Object.freeze({ name: '', artist: '' });
+
   static PROBLEM = Object.freeze({
     PLAYER_NOT_READY: 'playerNotReady',   // the Spotify player could not be connected
     ALBUM_UNAVAILABLE: 'albumUnavailable', // the album's tracks could not be read, or none can be played
@@ -92,7 +95,7 @@ class Turntable {
     this.timers = new Set();
     this.changeListeners = [];
     this.problemListeners = [];
-    this.firstTrack = '';
+    this.firstTrackHeard = Turntable.NO_TRACK;
   }
 
   /** @returns {string} One of Turntable.STATUS. */
@@ -106,11 +109,11 @@ class Turntable {
   }
 
   /**
-   * @returns {string} The name of the album's first playable track, the one the needle drops
-   *   on; '' until the album's track list has been read.
+   * @returns {{name: string, artist: string}} The album's first playable track, the one the
+   *   needle drops on (a copy); both '' until the album's track list has been read.
    */
-  firstTrackName() {
-    return this.firstTrack;
+  firstTrack() {
+    return { ...this.firstTrackHeard };
   }
 
   /**
@@ -144,7 +147,7 @@ class Turntable {
     this.cancelTimers();
     this.guard.stopWatching();
     this.sounds.stopCrackle();
-    this.firstTrack = '';
+    this.firstTrackHeard = Turntable.NO_TRACK;
     this.setStatus(Turntable.STATUS.STARTING, album);
     if (wasPlaying) {
       await this.device.pause();
@@ -164,7 +167,7 @@ class Turntable {
       return this.fail(Turntable.PROBLEM.ALBUM_UNAVAILABLE);
     }
     const trackUris = tracks.map((track) => track.uri);
-    this.firstTrack = tracks[0].name;
+    this.firstTrackHeard = Object.freeze({ name: tracks[0].name, artist: tracks[0].artist });
     this.setStatus(Turntable.STATUS.STARTING, album);   // tell the listeners the first track
     await this.takeOver(deviceId);
     if (run !== this.run) {

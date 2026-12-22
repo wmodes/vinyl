@@ -37,6 +37,11 @@ const VINYL_SETTINGS = {
   // (since February 2026), so each 10 more costs one more request per search.
   searchResultLimit: 12,
 
+  // How many search results are read, at most, to fill a search: singles (and EPs, which Spotify
+  // files as singles) are left out, so a search may read further to make up for them. Higher
+  // fills more searches; each 10 costs one more request. From 1 to 200.
+  searchResultsLookedAtCount: 30,
+
   // How many past searches the Browse panel shows, one row each, before the visit's first
   // search. Higher keeps more, further down the page. From 1 to 20.
   savedSearchCount: 4,
@@ -206,6 +211,7 @@ class VinylSettingsChecker {
     redirectPage: 'app.html',
     tokenRefreshMarginSeconds: 60,
     searchResultLimit: 12,
+    searchResultsLookedAtCount: 30,
     savedSearchCount: 4,
     savedSearchAlbumsShown: 10,
     recentAlbumsCount: 9,
@@ -285,6 +291,7 @@ class VinylSettingsChecker {
       redirectPage: text('redirectPage'),
       tokenRefreshMarginSeconds: whole('tokenRefreshMarginSeconds', 0, 600),
       searchResultLimit: whole('searchResultLimit', 1, 50),
+      searchResultsLookedAtCount: whole('searchResultsLookedAtCount', 1, 200),
       savedSearchCount: whole('savedSearchCount', 1, 20),
       savedSearchAlbumsShown: whole('savedSearchAlbumsShown', 1, 10),
       recentAlbumsCount: whole('recentAlbumsCount', 1, 100),
