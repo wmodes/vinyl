@@ -36,9 +36,17 @@ const VINYL_SETTINGS = {
   // Finding albums
   //
 
-  // How many albums one search returns, from 1 to 10. Spotify's maximum is 10 (since
-  // February 2026); lower values show fewer results.
-  searchResultLimit: 10,
+  // How many albums one search returns, from 1 to 50. Spotify gives at most 10 per request
+  // (since February 2026), so each 10 more costs one more request per search.
+  searchResultLimit: 12,
+
+  // How many past searches the Browse panel shows, one row each, before the visit's first
+  // search. Higher keeps more, further down the page. From 1 to 20.
+  savedSearchCount: 4,
+
+  // How many albums each past search's row shows (its top results). Rows scroll sideways when
+  // wider than the screen. From 1 to 10 (no more than a search returns).
+  savedSearchAlbumsShown: 6,
 
   // How many albums the Recents list holds. Older ones move to "Jump back in". From 1 to 100.
   recentAlbumsCount: 12,
@@ -159,18 +167,20 @@ const VINYL_SETTINGS = {
   },
 
   //
-  // Text shown on the page: messages in the control bar, and the labels of the home page's
-  // album-on-the-turntable card.
+  // Text shown on the page: messages in the control bar, the labels of the home page's
+  // album-on-the-turntable card, and the Browse panel's line when no searches are saved yet.
   //
   messages: {
-    playerNotReady: 'The Spotify player did not start. Try choosing the album again.',
-    albumUnavailable: 'Spotify could not find the tracks of that album.',
+    playerNotReady: 'The turntable didn\'t start. Try that album again.',
+    albumUnavailable: 'Whoops, that album is unplayable.',
     premiumRequired: 'Spotify Vinyl needs a Spotify Premium account.',
     browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
-    playbackError: 'Spotify could not play that track.',
-    clickToPlay: 'Your browser blocked the sound. Click the play button to start it.',
+    playbackError: 'Whoops, the needle skipped that track.',
+    clickToPlay: 'Your browser muted the turntable. Press play to start it.',
     onTheTurntable: 'On the turntable',
     lastOnTheTurntable: 'Last on the turntable',
+    noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
+    albumRefused: 'Whoops, that album is unplayable.',
   },
 };
 
@@ -189,7 +199,9 @@ class VinylSettingsChecker {
     redirectPage: 'app.html',
     loginPage: 'index.html',
     tokenRefreshMarginSeconds: 60,
-    searchResultLimit: 10,
+    searchResultLimit: 12,
+    savedSearchCount: 4,
+    savedSearchAlbumsShown: 6,
     recentAlbumsCount: 12,
     throwbackAlbumsCount: 20,
     jumpBackInAlbumCount: 8,
@@ -224,14 +236,16 @@ class VinylSettingsChecker {
       ],
     },
     messages: {
-      playerNotReady: 'The Spotify player did not start. Try choosing the album again.',
-      albumUnavailable: 'Spotify could not find the tracks of that album.',
+      playerNotReady: 'The turntable didn\'t start. Try that album again.',
+      albumUnavailable: 'Whoops, that album is unplayable.',
       premiumRequired: 'Spotify Vinyl needs a Spotify Premium account.',
       browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
-      playbackError: 'Spotify could not play that track.',
-      clickToPlay: 'Your browser blocked the sound. Click the play button to start it.',
-    onTheTurntable: 'On the turntable',
-    lastOnTheTurntable: 'Last on the turntable',
+      playbackError: 'Whoops, the needle skipped that track.',
+      clickToPlay: 'Your browser muted the turntable. Press play to start it.',
+      onTheTurntable: 'On the turntable',
+      lastOnTheTurntable: 'Last on the turntable',
+      noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
+      albumRefused: 'Whoops, that album is unplayable.',
     },
   });
 
@@ -261,7 +275,9 @@ class VinylSettingsChecker {
       redirectPage: text('redirectPage'),
       loginPage: text('loginPage'),
       tokenRefreshMarginSeconds: whole('tokenRefreshMarginSeconds', 0, 600),
-      searchResultLimit: whole('searchResultLimit', 1, 10),
+      searchResultLimit: whole('searchResultLimit', 1, 50),
+      savedSearchCount: whole('savedSearchCount', 1, 20),
+      savedSearchAlbumsShown: whole('savedSearchAlbumsShown', 1, 10),
       recentAlbumsCount: whole('recentAlbumsCount', 1, 100),
       throwbackAlbumsCount: whole('throwbackAlbumsCount', 0, 100),
       jumpBackInAlbumCount: whole('jumpBackInAlbumCount', 1, 50),

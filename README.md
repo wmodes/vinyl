@@ -51,7 +51,8 @@ for the album and put back after.
 - The page: `TurntableControls` (the control bar), `SearchBox`, `AlbumGrid`, `RecentsList`,
   `HomePanel` (the home page's shelf), `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`;
   `RecordKeeper` remembers recent albums, "Jump back in" (throwbacks) and play counts;
-  `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row; `Album` is one album.
+  `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row; `BrowsePanel` shows
+  past searches (kept by `SearchKeeper`) or a search's results; `Album` is one album.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: interface artwork. `graphics/`: design sources
   (Illustrator and Photoshop files, not used by the app).

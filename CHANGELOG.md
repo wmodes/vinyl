@@ -43,6 +43,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
     The record keeper now counts plays.
 - The greeting fades away `greetingFadeAfterMinutes` after the page opens, every visit, and its
   space closes up.
+- The Browse panel, before the visit's first search, shows a matrix of covers from the last few
+  searches (`savedSearchCount`), a row of each search's top albums (`savedSearchAlbumsShown`), newest
+  first (`SearchKeeper`, `BrowsePanel`). Searching the same words again keeps one row, with the new
+  results; a search that found nothing is not kept. Once you search, Browse shows the full results
+  as before, until the next search.
+- The debug log shows Spotify's own reason when a request fails.
 - Albums keep their artist's Spotify ID; albums stored before that get it looked up once, when
   "Other albums" needs it.
 - A debug log panel, shown with `?debug` in the player's address (`debugLogUrlParameter`,
@@ -59,6 +65,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The welcome is half as long, in text half again as large.
 - The control buttons' colour fades start at once and take 0.75 s.
 - The home page's sections sit half as far apart.
+- A search returns 12 albums (`searchResultLimit`, now up to 50), asked for in pages of 10.
+- The control bar's messages speak as the turntable ("Whoops, that album is unplayable.", "The
+  turntable didn't start. Try that album again.", and so on).
 - `scratch1.wav` (much louder and longer than the others) moved to `audio/sources/`; the needle lift
   plays 3 dB louder.
 - `audio/` holds only the sounds the app plays, with plain names; the original recordings (and
@@ -68,6 +77,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `audio/sources/` as `needle-click-inspectorj.wav`.
 
 ### Fixed
+- Tracks removed from Spotify (greyed out in its app) are skipped: the album starts at its first
+  playable track instead of being refused, and the album's end and last track count only playable
+  ones, so a removed last track cannot let Spotify run on into Autoplay.
+- When Spotify will not start an album, the turntable stops and says so, instead of crackling over
+  silence.
 - Albums with more than 20 tracks play in full (the player plays the album itself, and the end
   guard reads its whole track list).
 - Albums pushed off the recents list go to "Jump back in" instead of being lost, and an album is
@@ -98,6 +112,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (artists, lookups, one deal per visit, finds in turn), play counts and "Jump back in", artist IDs,
   `SpotifyApiClient.getAlbum` and `searchArtistAlbums` (search by artist, paging, own albums only),
   and `HomePanel` (the turntable card, the rows, the greeting's fade). 212 tests in all.
+- Tests for `SearchKeeper`, the search's paging, playable tracks, the starting track, an album
+  Spotify refuses, and failed requests' reasons. 230 tests in all.
 - Mutation run: 63 one-line mutations, all killed except two equivalent mutants: dropping the
   `lastUri !== null` check in `AlbumEndGuard.isLastTrack` (a track's URIs never include null), and
   the `!== null` check in `DebugLog.textOf` (null written as JSON is the same text, `null`).

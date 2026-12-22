@@ -47,7 +47,7 @@ test('a setting of the wrong type takes its default, with a warning naming it', 
 test('numbers out of range take their defaults', (t) => {
   t.mock.method(console, 'warn', () => {});
   const checked = VinylSettingsChecker.check({
-    ...VINYL_SETTINGS, searchResultLimit: 11, startVolumePercent: 101, needleDropDelaySeconds: -1,
+    ...VINYL_SETTINGS, searchResultLimit: 51, startVolumePercent: 101, needleDropDelaySeconds: -1,
     debugLogMaxLines: 5, progressRefreshMilliseconds: 10,
   });
   assert.equal(checked.searchResultLimit, D.searchResultLimit);

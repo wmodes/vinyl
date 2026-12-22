@@ -48,23 +48,37 @@ class SpotifyApiClient {
   }
 
   /**
-   * Search Spotify's albums.
+   * Search Spotify's albums. Spotify gives at most 10 results per request, so a larger limit is
+   * asked for in pages of 10.
    *
-   * @param {string} query What the listener typed.
-   * @param {number} limit How many albums, from 1 to 10 (Spotify's maximum).
-   * @returns {Promise<object[]>} Spotify's album items; empty on failure or a blank query.
+   * @param {string} query What to search for.
+   * @param {number} limit How many albums to return at most, from 1 to 50.
+   * @returns {Promise<object[]>} Spotify's album items; those read before a failure, or none.
    */
   async searchAlbums(query, limit) {
     if (typeof query !== 'string' || query.trim() === '') {
       return [];
     }
     const checkedLimit = ValueCheck.wholeNumber(limit, {
-      name: 'SpotifyApiClient search limit', min: 1, max: 10, fallback: 10, strict: this.strict,
+      name: 'SpotifyApiClient search limit', min: 1, max: 50, fallback: 10, strict: this.strict,
     });
-    const params = new URLSearchParams({ q: query.trim(), type: 'album', limit: String(checkedLimit) });
-    const reply = await this.request('GET', `/search?${params}`);
-    const items = reply.ok && reply.data && reply.data.albums ? reply.data.albums.items : null;
-    return Array.isArray(items) ? items : [];
+    const items = [];
+    while (items.length < checkedLimit) {
+      const pageSize = Math.min(SpotifyApiClient.SEARCH_PAGE_SIZE, checkedLimit - items.length);
+      const params = new URLSearchParams({
+        q: query.trim(), type: 'album', limit: String(pageSize), offset: String(items.length),
+      });
+      const reply = await this.request('GET', `/search?${params}`);
+      const page = reply.ok && reply.data && reply.data.albums ? reply.data.albums.items : null;
+      if (!Array.isArray(page)) {
+        break;
+      }
+      items.push(...page);
+      if (page.length < pageSize) {
+        break;   // Spotify has no more
+      }
+    }
+    return items;
   }
 
   /**
@@ -133,13 +147,17 @@ class SpotifyApiClient {
       return [];
     }
     const uris = [];
-    let path = `/albums/${albumId}/tracks?limit=50`;
+    // With the listener's country (from_token), Spotify marks tracks that cannot be played there
+    // (removed, or not licensed) with is_playable: false; those are left out.
+    let path = `/albums/${albumId}/tracks?limit=50&market=from_token`;
     while (path) {
       const reply = await this.request('GET', path);
       if (!reply.ok || !reply.data || !Array.isArray(reply.data.items)) {
         return [];
       }
-      uris.push(...reply.data.items.map((item) => item.uri));
+      uris.push(...reply.data.items
+        .filter((item) => item && item.is_playable !== false && typeof item.uri === 'string')
+        .map((item) => item.uri));
       path = reply.data.next ? reply.data.next.replace(SpotifyApiClient.API_URL, '') : null;
     }
     return uris;
@@ -189,19 +207,22 @@ class SpotifyApiClient {
   }
 
   /**
-   * Play an album on a device from its first track.
+   * Play an album on a device, from a given track or else its first.
    *
    * @param {string} albumId
    * @param {string} deviceId
+   * @param {string} [firstTrackUri] The track to start at (the first playable one); without it,
+   *   the album's first track, which Spotify refuses when that track cannot be played.
    * @returns {Promise<boolean>} Whether Spotify accepted.
    */
-  async playAlbum(albumId, deviceId) {
+  async playAlbum(albumId, deviceId, firstTrackUri) {
     if (!this.isId(albumId, 'album ID') || !this.isDeviceId(deviceId)) {
       return false;
     }
+    const startsAtUri = typeof firstTrackUri === 'string' && firstTrackUri.startsWith('spotify:track:');
     const reply = await this.request('PUT', `/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
       context_uri: `spotify:album:${albumId}`,
-      offset: { position: 0 },
+      offset: startsAtUri ? { uri: firstTrackUri } : { position: 0 },
       position_ms: 0,
     });
     return reply.ok;
@@ -234,9 +255,28 @@ class SpotifyApiClient {
       return this.failure(`Spotify ${endpoint} could not be sent`, 0);
     }
     if (!response.ok) {
-      return this.failure(`Spotify ${endpoint} failed: ${response.status}`, response.status);
+      const why = SpotifyApiClient.errorReason(await response.text());
+      return this.failure(`Spotify ${endpoint} failed: ${response.status}${why ? ` (${why})` : ''}`, response.status);
     }
     return { ok: true, status: response.status, data: SpotifyApiClient.parseJson(await response.text()) };
+  }
+
+  /**
+   * Spotify's own explanation of a failed request, from its reply: its message, and its reason
+   * code when it gives one (for example "Player command failed: Restriction violated, UNKNOWN").
+   *
+   * @param {string} text The reply's body.
+   * @returns {string} '' when the reply does not say.
+   */
+  static errorReason(text) {
+    const data = SpotifyApiClient.parseJson(text);
+    const error = data && typeof data.error === 'object' && data.error !== null ? data.error : null;
+    if (!error) {
+      return '';
+    }
+    return [error.message, error.reason]
+      .filter((part) => typeof part === 'string' && part.trim() !== '')
+      .join(', ');
   }
 
   /**

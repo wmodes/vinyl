@@ -69,7 +69,12 @@ function makeTurntable() {
     getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
     transferPlayback: async () => true,
     applySettings: async () => true,
-    playAlbum: async () => { log('music starts'); return true; },
+    playAlbum: async (albumId, deviceId, firstTrackUri) => {
+      log('music starts');
+      api.startedAt = firstTrackUri;
+      return api.accepts;
+    },
+    accepts: true,                 // what playAlbum answers; false when Spotify refuses
   };
   const sounds = {
     unlock: () => {},
@@ -236,4 +241,42 @@ test('an album whose tracks cannot be read is a problem, and nothing plays', asy
   await t.clock.advance(10000);
   assert.deepEqual(t.problems, [Turntable.PROBLEM.ALBUM_UNAVAILABLE]);
   assert.ok(!t.what().includes('sound drop'));
+});
+
+test('the music starts at the album\'s first playable track', async () => {
+  const t = makeTurntable();
+  t.api.tracks = ['spotify:track:b', 'spotify:track:c'];   // the first track cannot be played
+  await startPlaying(t);
+  assert.equal(t.api.startedAt, 'spotify:track:b');
+});
+
+test('an album Spotify will not start stops everything and is reported', async () => {
+  const t = makeTurntable();
+  t.api.accepts = false;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(4000);
+  await settle();
+  assert.equal(t.turntable.status(), Turntable.STATUS.IDLE);
+  assert.deepEqual(t.problems, [Turntable.PROBLEM.ALBUM_REFUSED]);
+  assert.equal(t.what().filter((w) => w.startsWith('crackle')).at(-1), 'crackle off');
+  t.device.state = state(TRACKS[2], { position: 59900 });
+  await t.clock.advance(10000);
+  assert.equal(t.what().filter((w) => w.startsWith('sound')).length, 1);   // the drop only: no lift
+});
+
+test('a refusal for an album already replaced by another is ignored', async () => {
+  const t = makeTurntable();
+  let refuse;
+  t.api.playAlbum = () => new Promise((resolve) => { refuse = () => resolve(false); });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(4000);
+  t.api.playAlbum = async () => true;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  refuse();
+  await settle();
+  assert.deepEqual(t.problems, []);
+  assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
 });

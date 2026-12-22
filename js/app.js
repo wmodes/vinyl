@@ -4,9 +4,10 @@
  *
  * The parts: sign-in (SignInGuard), the Web API (SpotifyApiClient), this page as a Spotify
  * player (SpotifyPlaybackDevice), the record itself (Turntable, with AlbumEndGuard,
- * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper), and the views
- * (SearchBox, AlbumGrid, RecentsList, HomePanel, PanelSwitcher, ControlButtons,
- * TurntableControls), with OtherAlbumsFinder finding the home page's "Other albums".
+ * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper) and past
+ * searches (SearchKeeper), and the views (SearchBox, AlbumGrid, RecentsList, HomePanel,
+ * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls), with OtherAlbumsFinder finding
+ * the home page's "Other albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -36,6 +37,7 @@ class VinylApp {
     this.showShelf();
     this.findOtherAlbums();
     this.recents.show(this.records.recents());
+    this.browse.showSaved(this.searches.searches());
   }
 
   /**
@@ -94,6 +96,10 @@ class VinylApp {
     this.api = new SpotifyApiClient({
       getAccessToken: () => this.auth.getAccessToken(),
       onSignedOut: () => this.signIn.goToLogin(),
+    });
+    this.searches = new SearchKeeper({
+      storage: win.localStorage,
+      count: config.savedSearchCount,
     });
     this.records = new RecordKeeper({
       storage: win.localStorage,
@@ -155,7 +161,16 @@ class VinylApp {
     const { config, win } = this;
     const doc = win.document;
     const pick = (album) => this.playAlbum(album);
-    this.results = new AlbumGrid({ container: doc.getElementById('results-list'), onPick: pick });
+    this.browse = new BrowsePanel({
+      saved: doc.getElementById('saved-searches'),
+      savedRows: doc.getElementById('saved-search-rows'),
+      hint: doc.querySelector('.saved-searches-hint'),
+      results: doc.getElementById('results'),
+      resultsGrid: new AlbumGrid({ container: doc.getElementById('results-list'), onPick: pick }),
+      makeGrid: (container) => new AlbumGrid({ container, onPick: pick }),
+      albumsPerRow: config.savedSearchAlbumsShown,
+    });
+    doc.querySelector('.saved-searches-hint').textContent = config.messages.noSavedSearches;
     this.recents = new RecentsList({ container: doc.getElementById('recent-list'), onPick: pick });
     const card = doc.getElementById('shelf-turntable');
     this.home = new HomePanel({
@@ -192,7 +207,7 @@ class VinylApp {
     this.searchBox = new SearchBox({
       input: doc.querySelector('.search-field'),
       search: (query) => this.searchAlbums(query),
-      onResults: (albums) => this.showResults(albums),
+      onResults: (albums, query) => this.showResults(albums, query),
       onFocusChange: (focused) => this.controlButtons.showSearching(focused),
     });
     this.controlButtons = new ControlButtons({
@@ -296,22 +311,25 @@ class VinylApp {
   }
 
   /**
-   * Show search results on the albums panel.
+   * Show a search's results on the Browse panel, and keep the search for later visits.
    *
    * @param {Album[]} albums
+   * @param {string} query The words searched for.
    */
-  showResults(albums) {
-    this.results.show(albums);
+  showResults(albums, query) {
+    this.searches.add(query, albums);
+    this.browse.showResults(albums);
     this.panels.show('albums');
   }
 
   /**
-   * A panel was shown: the albums panel with nothing in it puts the cursor in the search field.
+   * A panel was shown: the Browse panel before the visit's first search puts the cursor in the
+   * search field.
    *
    * @param {string} name
    */
   panelShown(name) {
-    if (name === 'albums' && this.results.isEmpty()) {
+    if (name === 'albums' && !this.browse.hasResults()) {
       this.searchBox.focus();
     }
   }

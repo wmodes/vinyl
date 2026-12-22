@@ -31,7 +31,8 @@ class Turntable {
   /** Problems reported to onProblem listeners. */
   static PROBLEM = Object.freeze({
     PLAYER_NOT_READY: 'playerNotReady',   // the Spotify player could not be connected
-    ALBUM_UNAVAILABLE: 'albumUnavailable', // the album's tracks could not be read
+    ALBUM_UNAVAILABLE: 'albumUnavailable', // the album's tracks could not be read, or none can be played
+    ALBUM_REFUSED: 'albumRefused',         // Spotify would not start the album
   });
 
   /**
@@ -157,7 +158,7 @@ class Turntable {
       return false;
     }
     this.guard.watch(trackUris);
-    this.later(this.needleDropDelayMs, () => this.dropNeedle(album, deviceId));
+    this.later(this.needleDropDelayMs, () => this.dropNeedle(album, deviceId, trackUris[0]));
     return true;
   }
 
@@ -180,19 +181,29 @@ class Turntable {
   }
 
   /**
-   * Play the needle drop; start the music and the crackle at its cue times.
+   * Play the needle drop; start the music and the crackle at its cue times. If Spotify will not
+   * start the album, everything stops and the problem is reported, so no crackle plays over
+   * silence.
    *
    * @param {Album} album
    * @param {string} deviceId
+   * @param {string} firstTrackUri The album's first playable track.
    */
-  dropNeedle(album, deviceId) {
+  dropNeedle(album, deviceId, firstTrackUri) {
+    const run = this.run;
     const drop = this.sounds.choose('needleDrop');
     this.sounds.play(drop);
     const musicMs = drop ? Math.round(drop.musicStartsSeconds * 1000) : 0;
     const crackleMs = drop ? Math.round(drop.crackleStartsSeconds * 1000) : 0;
-    this.later(musicMs, () => {
-      this.api.playAlbum(album.id, deviceId);
+    this.later(musicMs, async () => {
       this.setStatus(Turntable.STATUS.PLAYING, album);
+      const started = await this.api.playAlbum(album.id, deviceId, firstTrackUri);
+      if (!started && run === this.run) {
+        this.cancelTimers();
+        this.guard.stopWatching();
+        this.sounds.stopCrackle();
+        this.fail(Turntable.PROBLEM.ALBUM_REFUSED);
+      }
     });
     this.later(crackleMs, () => this.sounds.startCrackle());
   }

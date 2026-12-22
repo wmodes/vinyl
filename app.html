@@ -19,6 +19,7 @@
     <script src="js/sound-effects.js" defer></script>
     <script src="js/turntable.js" defer></script>
     <script src="js/record-keeper.js" defer></script>
+    <script src="js/search-keeper.js" defer></script>
     <script src="js/other-albums-dealer.js" defer></script>
     <script src="js/other-albums-finder.js" defer></script>
     <script src="js/sign-in-guard.js" defer></script>
@@ -29,6 +30,7 @@
     <script src="js/control-buttons.js" defer></script>
     <script src="js/panel-switcher.js" defer></script>
     <script src="js/home-panel.js" defer></script>
+    <script src="js/browse-panel.js" defer></script>
     <script src="js/turntable-controls.js" defer></script>
     <script src="js/debug-log.js" defer></script>
     <script src="js/app.js" defer></script>
@@ -243,7 +245,12 @@
             </div>
 
             <div id="results-panel" class="main-panel" style="display:none;">
-              <div id="results">
+              <!-- BrowsePanel: the last few searches' top albums, a row each, until the visit's first search. -->
+              <div id="saved-searches" style="display:none">
+                <p class="saved-searches-hint" style="display:none"></p>
+                <div id="saved-search-rows"></div>
+              </div>
+              <div id="results" style="display:none">
                 <h2 class="results-title main-panel-title-2">
                   <span class="title">Top Results</span>
                 </h2>

@@ -647,6 +647,18 @@ button[data-ctr="turntable"] {
   transition: opacity 1s ease-out, height 0.6s ease-in-out 1s;
 }
 
+/* The Browse panel's saved searches: one matrix of covers, a row per search. Rows are as far
+   apart as covers are (each row's own 12px padding plus this). */
+#saved-search-rows {
+  display: grid;
+  row-gap: 12px;
+}
+
+/* The Browse panel's line when no searches are saved yet. */
+.saved-searches-hint {
+  color: #b3b3b3;
+}
+
 #greeting.greeting-gone {
   opacity: 0;
   height: 0 !important;   /* beats the measured height HomePanel sets just before */

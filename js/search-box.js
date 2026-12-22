@@ -8,7 +8,7 @@ class SearchBox {
    * @param {object} options
    * @param {HTMLInputElement} options.input The search field.
    * @param {Function} options.search Takes the query; returns a promise of Album[].
-   * @param {Function} options.onResults Called with the albums found.
+   * @param {Function} options.onResults Called with the albums found and the words searched for.
    * @param {Function} [options.onFocusChange] Called with true when the field gains focus and
    *   false when it loses it.
    */
@@ -35,7 +35,7 @@ class SearchBox {
     if (query === '') {
       return;
     }
-    this.onResults(await this.search(query));
+    this.onResults(await this.search(query), query);
   }
 
   /** Put the cursor in the field. */

@@ -54,7 +54,7 @@ test('getAlbumTrackUris follows pages and keeps album order', async () => {
   );
   const { api } = makeClient({ fetchFn });
   assert.deepEqual(await api.getAlbumTrackUris(ALBUM), ['t1', 't2', 't3']);
-  assert.equal(fetchFn.calls[0].url, `${API}/albums/${ALBUM}/tracks?limit=50`);
+  assert.equal(fetchFn.calls[0].url, `${API}/albums/${ALBUM}/tracks?limit=50&market=from_token`);
   assert.equal(fetchFn.calls[1].url, `${API}/albums/${ALBUM}/tracks?offset=2&limit=2`);
 });
 
@@ -191,13 +191,35 @@ test('searchAlbums: a blank query sends nothing; a failure or odd reply gives no
   assert.deepEqual(await api.searchAlbums('x', 5), []);
 });
 
-test('searchAlbums: a limit above Spotify\'s maximum falls back, with a warning', async (t) => {
+test('searchAlbums: a limit out of range falls back to 10, with a warning', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const fetchFn = fakeFetch({ status: 200, json: { albums: { items: [] } } });
   const { api } = makeClient({ fetchFn });
-  await api.searchAlbums('x', 50);
+  await api.searchAlbums('x', 51);
   assert.equal(new URL(fetchFn.calls[0].url).searchParams.get('limit'), '10');
   assert.equal(warn.mock.callCount(), 1);
+});
+
+test('searchAlbums asks for more than 10 in pages of 10, the last page only what is left', async () => {
+  const ids = (from, count) => Array.from({ length: count }, (_, n) => ({ id: from + n }));
+  const fetchFn = fakeFetch(
+    { status: 200, json: { albums: { items: ids(0, 10) } } },
+    { status: 200, json: { albums: { items: ids(10, 2) } } },
+  );
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual((await api.searchAlbums('waits', 12)).map((a) => a.id), ids(0, 12).map((a) => a.id));
+  const asked = fetchFn.calls.map((call) => new URL(call.url).searchParams);
+  assert.deepEqual(asked.map((p) => [p.get('limit'), p.get('offset')]), [['10', '0'], ['2', '10']]);
+});
+
+test('searchAlbums stops when Spotify has no more, and keeps what it read before a failure', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const short = fakeFetch({ status: 200, json: { albums: { items: [{ id: 'a' }] } } });
+  assert.deepEqual(await makeClient({ fetchFn: short }).api.searchAlbums('x', 12), [{ id: 'a' }]);
+  assert.equal(short.calls.length, 1);
+  const items = Array.from({ length: 10 }, (_, n) => ({ id: n }));
+  const failing = fakeFetch({ status: 200, json: { albums: { items } } }, { status: 500 });
+  assert.equal((await makeClient({ fetchFn: failing }).api.searchAlbums('x', 12)).length, 10);
 });
 
 test('getAlbum asks for one album and gives Spotify\'s description', async () => {
@@ -259,4 +281,42 @@ test('searchArtistAlbums: a bad ID or name sends nothing; a failure or odd reply
   assert.equal(fetchFn.calls.length, 0);
   assert.deepEqual(await api.searchArtistAlbums(ALBUM, 'Waits', 30), []);
   assert.deepEqual(await api.searchArtistAlbums(ALBUM, 'Waits', 30), []);
+});
+
+test('a failed request\'s warning carries Spotify\'s own reason, when it gives one', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fetchFn = fakeFetch(
+    { status: 403, json: { error: { status: 403, message: 'Player command failed: Restriction violated', reason: 'UNKNOWN' } } },
+    { status: 403, text: 'not json' },
+    { status: 404, json: { error: { status: 404, message: 'Device not found' } } },
+  );
+  const { api } = makeClient({ fetchFn });
+  await api.getPlaybackState();
+  await api.getPlaybackState();
+  await api.getPlaybackState();
+  const said = warn.mock.calls.map((call) => call.arguments[0]);
+  assert.match(said[0], /failed: 403 \(Player command failed: Restriction violated, UNKNOWN\)$/);
+  assert.match(said[1], /failed: 403$/);
+  assert.match(said[2], /failed: 404 \(Device not found\)$/);
+});
+
+test('getAlbumTrackUris leaves out tracks Spotify marks as not playable', async () => {
+  const items = [
+    { uri: 't1', is_playable: false, restrictions: { reason: 'market' } },
+    { uri: 't2', is_playable: true },
+    { uri: 't3' },
+    { is_playable: true },
+    null,
+  ];
+  const { api } = makeClient({ fetchFn: fakeFetch({ status: 200, json: { items } }) });
+  assert.deepEqual(await api.getAlbumTrackUris(ALBUM), ['t2', 't3']);
+});
+
+test('playAlbum starts at the track it is given, by its URI', async () => {
+  const fetchFn = fakeFetch({ status: 204 }, { status: 204 });
+  const { api } = makeClient({ fetchFn });
+  assert.equal(await api.playAlbum(ALBUM, 'dev1', 'spotify:track:abc'), true);
+  assert.deepEqual(fetchFn.calls[0].body.offset, { uri: 'spotify:track:abc' });
+  await api.playAlbum(ALBUM, 'dev1', 'not a track');
+  assert.deepEqual(fetchFn.calls[1].body.offset, { position: 0 });
 });
