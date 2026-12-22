@@ -4,14 +4,33 @@
     <meta charset="utf-8">
     <title>Spotify Vinyl Player</title>
     <link rel="stylesheet" href="css/app.css">
-    <script src="https://code.jquery.com/jquery-3.7.1.min.js"
-      integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo="
-      crossorigin="anonymous"></script>
-    <script type="text/javascript" src="node_modules/spotify-web-api-js/src/spotify-web-api.js"></script> 
-    <script src="https://open.spotify.com/embed-podcast/iframe-api/v1" async></script>
-    <script type="text/javascript" src="js/config.js"></script>
-    <script type="text/javascript" src="js/spotify-authenticator.js"></script>
-    <script type="text/javascript" src="js/app.js" defer></script>
+    <!-- Our classes, in dependency order; all deferred so they run in this order after the page
+         is parsed. js/app.js builds and starts the app; the Spotify SDK comes last, after
+         app.js has defined the callback it needs. -->
+    <script src="js/value-check.js" defer></script>
+    <script src="js/config.js" defer></script>
+    <script src="js/spotify-authenticator.js" defer></script>
+    <script src="js/album.js" defer></script>
+    <script src="js/playback-settings.js" defer></script>
+    <script src="js/playback-settings-keeper.js" defer></script>
+    <script src="js/spotify-api-client.js" defer></script>
+    <script src="js/spotify-playback-device.js" defer></script>
+    <script src="js/album-end-guard.js" defer></script>
+    <script src="js/sound-effects.js" defer></script>
+    <script src="js/turntable.js" defer></script>
+    <script src="js/record-keeper.js" defer></script>
+    <script src="js/sign-in-guard.js" defer></script>
+    <script src="js/dom-builder.js" defer></script>
+    <script src="js/album-grid.js" defer></script>
+    <script src="js/recents-list.js" defer></script>
+    <script src="js/search-box.js" defer></script>
+    <script src="js/control-buttons.js" defer></script>
+    <script src="js/panel-switcher.js" defer></script>
+    <script src="js/home-panel.js" defer></script>
+    <script src="js/turntable-controls.js" defer></script>
+    <script src="js/debug-log.js" defer></script>
+    <script src="js/app.js" defer></script>
+    <script src="https://sdk.scdn.co/spotify-player.js" defer></script>
 
     <!-- Metadata for Twitter -->
     <meta name="twitter:card" content="summary_large_image">
@@ -226,7 +245,7 @@
       </div> <!-- top-panel -->
 
       <div id="player-panel">
-        <div id="embed-iframe"></div>
+        <!-- The control bar (TurntableControls) is built here. -->
       </div> <!-- player-panel -->
 
 

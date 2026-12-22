@@ -33,14 +33,30 @@ only needs its `.../app.html` address added there. Spotify does not accept `loca
 
 ## How it works
 
-- `index.html`: the landing page and the Spotify sign-in button (`js/auth.js`).
-- `app.html`: the player: album search, the turntable, and the Spotify embed player (`js/app.js`).
-- `js/config.js`: the settings (client ID, scopes, page names, token refresh timing, search size),
-  each checked when loaded.
-- `js/spotify-authenticator.js`: `SpotifyAuthenticator`, the sign-in and token keeper both pages use.
+The page itself is the Spotify player (Spotify's Web Playback SDK, which needs Spotify Premium).
+Choosing an album drops the needle; the music starts as the needle lands, with crackle under it;
+pause and resume stop and start it abruptly; skipping scratches the record. After the last track
+the needle rides the run-out groove and lifts. Your own Spotify shuffle and repeat are set aside
+for the album and put back after.
+
+- `index.html`: the landing page and the Spotify sign-in button (`js/auth.js`, `LoginButton`).
+- `app.html`: the player (`js/app.js`, `VinylApp`, which builds and connects all the parts below).
+- `js/config.js`: every setting (sign-in, player, sound files and their cue times, messages), each
+  checked when loaded.
+- The record: `Turntable` (plays one album as a record), `AlbumEndGuard` (stops at the album's end,
+  before Spotify's Autoplay), `PlaybackSettingsKeeper` and `PlaybackSettings` (the listener's
+  shuffle and repeat), `SoundEffects` (the needle, scratch and crackle sounds).
+- Spotify: `SpotifyAuthenticator` (sign-in and tokens), `SignInGuard` (sends signed-out visitors to
+  sign in), `SpotifyApiClient` (Web API requests), `SpotifyPlaybackDevice` (the page as a player).
+- The page: `TurntableControls` (the control bar), `SearchBox`, `AlbumGrid`, `RecentsList`,
+  `HomePanel`, `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`; `RecordKeeper` remembers
+  recent albums and "Jump back in" (throwbacks); `Album` is one album.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: interface artwork. `graphics/`: design sources
   (Illustrator and Photoshop files, not used by the app).
+
+Add `?debug` to the player's address (`app.html?debug`) for a log panel on the right: what the
+turntable and the player do, the sounds, the buttons pressed, and any warnings and errors.
 
 It is a static site with no server: everything runs in the browser.
 
@@ -60,11 +76,17 @@ the freesound id; the originals are in `audio/sources/`):
 
 - `needle-drop.wav`: needle drop by TransitKing (59286), with a slow fade-out.
 - `needle-lift.wav`: record deck needle up by richwise (453180), with a slow fade-in.
+- `needle-lift2.wav`: vinyl end crackle by lulyc (339450), moved 5.75 s later with silence so
+  the lift comes about 6 s after the music, and cut once it has died away.
 - `crackle.wav`: vinyl record crackle loop by owlstorm (371583), unchanged.
-- `scratch1.wav` to `scratch3.wav`: record scratches; probably from jswonger (47924), whose
+- `scratch2.wav` and `scratch3.wav`: record scratches; probably from jswonger (47924), whose
   original is not in the repo.
-- Not used: record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933), and
-  `needle-click-inspectorj.wav`, a 28 ms click cut from the InspectorJ recording.
+- `scratch4.wav`: record scratch 5 by musicvision31 (431780), silence cut from both ends,
+  resampled from 96 kHz FLAC.
+- `scratch5.wav`: vinyl record stop / lift needle 08 by trp (575239), its quiet tail cut.
+- Not used: record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933),
+  `needle-click-inspectorj.wav`, a 28 ms click cut from the InspectorJ recording, and
+  `scratch1.wav`, a third scratch from the same set, taken out as too loud and long.
 
 Check each sound's page for its licence; they were not re-checked when this repo was created.
 

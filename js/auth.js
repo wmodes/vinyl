@@ -1,26 +1,44 @@
 /**
- * The sign-in page (index.html): the "Log in with Spotify" button.
+ * LoginButton: the sign-in page's "Log in with Spotify" button (index.html).
  *
  * Signing in uses SpotifyAuthenticator (js/spotify-authenticator.js) with the settings in
  * js/config.js. Spotify sends the visitor back to the player page (app.html), which finishes
  * the sign-in. A visitor who is already signed in goes straight to the player.
+ *
+ * A browser script: defines the global LoginButton and starts it once the page has loaded.
  */
-$(document).ready(function () {
-  const spotifyAuth = new SpotifyAuthenticator({
+class LoginButton {
+  /**
+   * @param {object} options
+   * @param {HTMLElement} options.button The button.
+   * @param {SpotifyAuthenticator} options.auth Signs in.
+   * @param {Location} options.location The page's location.
+   */
+  constructor({ button, auth, location }) {
+    this.auth = auth;
+    this.location = location;
+    button.addEventListener('click', () => this.signIn());
+  }
+
+  /** Go to the player if signed in; otherwise start Spotify's sign-in. */
+  signIn() {
+    if (this.auth.isSignedIn()) {
+      this.location.assign(this.auth.redirectUri);
+    } else {
+      this.auth.beginLogin();
+    }
+  }
+}
+
+const loginButton = new LoginButton({
+  button: document.getElementById('login-button'),
+  auth: new SpotifyAuthenticator({
     clientId: VINYL_CONFIG.spotifyClientId,
     scopes: VINYL_CONFIG.spotifyScopes,
     redirectUri: SpotifyAuthenticator.pageUrl(VINYL_CONFIG.redirectPage, window.location.href),
     refreshMarginSeconds: VINYL_CONFIG.tokenRefreshMarginSeconds,
-  });
-
-  $('#login').show();
-  $('#loggedin').hide();
-
-  $('#login-button').on('click', function () {
-    if (spotifyAuth.isSignedIn()) {
-      window.location.assign(spotifyAuth.redirectUri);
-    } else {
-      spotifyAuth.beginLogin();
-    }
-  });
+  }),
+  location: window.location,
 });
+document.getElementById('login').style.display = '';
+document.getElementById('loggedin').style.display = 'none';

@@ -45,6 +45,26 @@ class SpotifyApiClient {
   }
 
   /**
+   * Search Spotify's albums.
+   *
+   * @param {string} query What the listener typed.
+   * @param {number} limit How many albums, from 1 to 10 (Spotify's maximum).
+   * @returns {Promise<object[]>} Spotify's album items; empty on failure or a blank query.
+   */
+  async searchAlbums(query, limit) {
+    if (typeof query !== 'string' || query.trim() === '') {
+      return [];
+    }
+    const checkedLimit = ValueCheck.wholeNumber(limit, {
+      name: 'SpotifyApiClient search limit', min: 1, max: 10, fallback: 10, strict: this.strict,
+    });
+    const params = new URLSearchParams({ q: query.trim(), type: 'album', limit: String(checkedLimit) });
+    const reply = await this.request('GET', `/search?${params}`);
+    const items = reply.ok && reply.data && reply.data.albums ? reply.data.albums.items : null;
+    return Array.isArray(items) ? items : [];
+  }
+
+  /**
    * The album's track URIs in album order, following Spotify's pages.
    *
    * @param {string} albumId A Spotify album ID.

@@ -1,19 +1,24 @@
 /**
  * Spotify Vinyl settings.
  *
- * Every value that changes how the app talks to Spotify lives here, so it can be changed without
- * touching the code. Loaded by index.html and app.html before any other script of ours.
- * Each setting is checked once, below: a missing or bad value falls back to its default and
- * logs a warning naming the setting.
+ * Every value that changes what the app does lives here, so it can be changed without touching
+ * the code. Loaded by index.html and app.html after js/value-check.js and before any other
+ * script of ours. Each setting is checked once, by VinylSettingsChecker below: a missing or bad
+ * value falls back to its default and logs a warning naming the setting.
  */
 const VINYL_SETTINGS = {
+  //
+  // Spotify sign-in
+  //
+
   // The Spotify app's client ID, from the Spotify developer dashboard. It is public by design:
   // the PKCE sign-in needs no client secret.
   spotifyClientId: '62e26ff66a004595899e6895ea4baca4',
 
-  // Permissions the app asks for when you sign in (space-separated Spotify scopes).
-  // Fewer scopes ask less of the visitor; search and album playback need none beyond sign-in.
-  spotifyScopes: 'user-read-private user-read-email',
+  // Permissions the app asks for when you sign in (space-separated Spotify scopes). "streaming"
+  // lets this page play music; the playback-state scopes let it start an album and read the
+  // player. Changing them makes everyone sign in again.
+  spotifyScopes: 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',
 
   // The page Spotify sends you back to after sign-in, relative to the app's folder. The full
   // address (for example https://modes.io/interactive/vinyl/app.html) must be registered as a
@@ -27,46 +32,321 @@ const VINYL_SETTINGS = {
   // (safer for slow networks); lower uses each token longer. From 0 to 600.
   tokenRefreshMarginSeconds: 60,
 
+  //
+  // Finding albums
+  //
+
   // How many albums one search returns, from 1 to 10. Spotify's maximum is 10 (since
   // February 2026); lower values show fewer results.
   searchResultLimit: 10,
+
+  // How many albums the Recents list holds. Older ones move to "Jump back in". From 1 to 100.
+  recentAlbumsCount: 12,
+
+  // How many albums "Jump back in" holds; the oldest drop off. From 0 to 100.
+  throwbackAlbumsCount: 20,
+
+  // The home page greeting by time of day: the first entry whose hour (0 to 24) the clock has
+  // not reached yet. Add or reword entries freely.
+  greetings: [
+    { beforeHour: 12, text: 'Good morning' },
+    { beforeHour: 18, text: 'Good afternoon' },
+    { beforeHour: 24, text: 'Good evening' },
+  ],
+
+  //
+  // The turntable
+  //
+
+  // The player's name in Spotify's device list (Spotify Connect).
+  playerName: 'Spotify Vinyl',
+
+  // The music's volume when the player starts, in percent. From 0 to 100.
+  startVolumePercent: 50,
+
+  // How long to wait for the Spotify player to connect before giving up. Higher waits longer
+  // on slow networks; lower reports a problem sooner. From 1 to 120.
+  playerReadyTimeoutSeconds: 15,
+
+  // How long after you choose an album the needle drops. Higher gives a longer moment of
+  // anticipation; 0 drops it as soon as the album is ready. From 0 to 30.
+  needleDropDelaySeconds: 0.5,
+
+  // The album ends this long before its last track does, so Spotify's Autoplay (which plays
+  // other music after an album) never starts. Higher cuts more of the last track's tail; lower
+  // risks a moment of unrelated music. From 0 to 5000.
+  albumEndLeadMilliseconds: 500,
+
+  // After the album, your own Spotify shuffle and repeat are put back; wait this long for the
+  // player to confirm them. Higher waits longer on slow networks. From 1 to 30.
+  settingsConfirmSeconds: 3,
+
+  // Whether the control bar has a next-track button.
+  showNextTrackButton: true,
+
+  // Whether the control bar has a previous-track button.
+  showPreviousTrackButton: true,
+
+  // Whether skipping to the next track plays a record scratch.
+  scratchOnNext: true,
+
+  // Whether going back to the previous track plays a record scratch.
+  scratchOnPrevious: true,
+
+  // How often the control bar's progress line moves. Lower moves more smoothly and costs more.
+  // From 50 to 5000.
+  progressRefreshMilliseconds: 250,
+
+  // The debug log: a panel on the right edge listing what the player does, its warnings and its
+  // errors. It shows only when the page address has this word as a parameter (app.html?debug).
+  debugLogUrlParameter: 'debug',
+
+  // How many lines the debug log keeps; older lines drop off the top. From 10 to 5000.
+  debugLogMaxLines: 300,
+
+  //
+  // Sounds. Each kind is a list of variants; each time, one is picked at random. A variant
+  // names its file, its volume in percent (100 is the file as recorded; from 0 to 400; about
+  // 141 is 3 dB louder), where in the file to start playing (playFromSeconds; optional, 0 plays
+  // it from the start), and the moments in the file, in seconds, that the turntable times itself
+  // by. The control bar's volume turns all the sounds up and down with the music.
+  //
+  sounds: {
+    // Lowering the needle. musicStartsSeconds: the needle lands and the music starts.
+    // crackleStartsSeconds: the drop is past its loud part and the crackle starts.
+    needleDrop: [
+      { file: 'audio/needle-drop.wav', volumePercent: 100, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 },
+    ],
+    // Lifting the needle after the last track: the needle rides the run-out groove, then lifts.
+    // It plays as the music ends. needleUpSeconds: the needle leaves the record and the crackle
+    // stops. A later playFromSeconds shortens the run-out before the lift; an earlier one
+    // lengthens it.
+    needleLift: [
+      { file: 'audio/needle-lift.wav', volumePercent: 141, playFromSeconds: 0, needleUpSeconds: 6.6 },
+      { file: 'audio/needle-lift2.wav', volumePercent: 55, playFromSeconds: 0, needleUpSeconds: 6.75 },
+    ],
+    // The surface noise under the music, looped from start to end.
+    crackle: [
+      { file: 'audio/crackle.wav', volumePercent: 100 },
+    ],
+    // Skipping a track (when scratchOnNext or scratchOnPrevious is on).
+    scratch: [
+      { file: 'audio/scratch2.wav', volumePercent: 100 },
+      { file: 'audio/scratch3.wav', volumePercent: 100 },
+      { file: 'audio/scratch4.wav', volumePercent: 56 },
+      { file: 'audio/scratch5.wav', volumePercent: 40 },
+    ],
+  },
+
+  //
+  // Messages shown in the control bar
+  //
+  messages: {
+    playerNotReady: 'The Spotify player did not start. Try choosing the album again.',
+    albumUnavailable: 'Spotify could not find the tracks of that album.',
+    premiumRequired: 'Spotify Vinyl needs a Spotify Premium account.',
+    browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
+    playbackError: 'Spotify could not play that track.',
+    clickToPlay: 'Your browser blocked the sound. Click the play button to start it.',
+  },
 };
 
 /**
- * Check the settings and return a frozen copy with every bad value replaced by its default.
+ * VinylSettingsChecker: checks the settings above and hands back a frozen, checked copy.
  *
- * @param {object} settings The raw settings above.
- * @returns {Readonly<object>} The checked settings.
+ * Every setting has a rule and a default. A missing or bad value gets its default, with a
+ * warning naming the setting (ValueCheck does the warning). A bad sound variant is left out;
+ * a kind of sound left with no variants gets its default list.
  */
-function checkVinylSettings(settings) {
-  const defaults = {
+class VinylSettingsChecker {
+  /** The defaults: the shipped values, used when a setting is missing or bad. */
+  static DEFAULTS = Object.freeze({
     spotifyClientId: '62e26ff66a004595899e6895ea4baca4',
-    spotifyScopes: 'user-read-private user-read-email',
+    spotifyScopes: 'streaming user-read-email user-read-private user-read-playback-state user-modify-playback-state',
     redirectPage: 'app.html',
     loginPage: 'index.html',
     tokenRefreshMarginSeconds: 60,
     searchResultLimit: 10,
-  };
-  const isText = (v) => typeof v === 'string' && v.trim() !== '';
-  const isWholeIn = (lo, hi) => (v) => Number.isInteger(v) && v >= lo && v <= hi;
-  const rules = {
-    spotifyClientId: isText,
-    spotifyScopes: (v) => typeof v === 'string',
-    redirectPage: isText,
-    loginPage: isText,
-    tokenRefreshMarginSeconds: isWholeIn(0, 600),
-    searchResultLimit: isWholeIn(1, 10),
-  };
-  const checked = {};
-  for (const [key, isValid] of Object.entries(rules)) {
-    if (isValid(settings[key])) {
-      checked[key] = settings[key];
-    } else {
-      console.warn(`Vinyl setting ${key} is missing or invalid; using the default.`);
-      checked[key] = defaults[key];
-    }
+    recentAlbumsCount: 12,
+    throwbackAlbumsCount: 20,
+    greetings: [
+      { beforeHour: 12, text: 'Good morning' },
+      { beforeHour: 18, text: 'Good afternoon' },
+      { beforeHour: 24, text: 'Good evening' },
+    ],
+    playerName: 'Spotify Vinyl',
+    startVolumePercent: 50,
+    playerReadyTimeoutSeconds: 15,
+    needleDropDelaySeconds: 2,
+    albumEndLeadMilliseconds: 500,
+    settingsConfirmSeconds: 3,
+    showNextTrackButton: true,
+    showPreviousTrackButton: true,
+    scratchOnNext: true,
+    scratchOnPrevious: true,
+    progressRefreshMilliseconds: 250,
+    debugLogUrlParameter: 'debug',
+    debugLogMaxLines: 300,
+    sounds: {
+      needleDrop: [{ file: 'audio/needle-drop.wav', volumePercent: 100, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 }],
+      needleLift: [{ file: 'audio/needle-lift.wav', volumePercent: 141, playFromSeconds: 0, needleUpSeconds: 6.6 }],
+      crackle: [{ file: 'audio/crackle.wav', volumePercent: 100 }],
+      scratch: [
+        { file: 'audio/scratch2.wav', volumePercent: 100 },
+        { file: 'audio/scratch3.wav', volumePercent: 100 },
+      ],
+    },
+    messages: {
+      playerNotReady: 'The Spotify player did not start. Try choosing the album again.',
+      albumUnavailable: 'Spotify could not find the tracks of that album.',
+      premiumRequired: 'Spotify Vinyl needs a Spotify Premium account.',
+      browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
+      playbackError: 'Spotify could not play that track.',
+      clickToPlay: 'Your browser blocked the sound. Click the play button to start it.',
+    },
+  });
+
+  /** The cue times each kind of sound needs, in seconds (see the sounds settings). */
+  static SOUND_CUES = Object.freeze({
+    needleDrop: ['musicStartsSeconds', 'crackleStartsSeconds'],
+    needleLift: ['needleUpSeconds'],
+    crackle: [],
+    scratch: [],
+  });
+
+  /**
+   * Check every setting.
+   *
+   * @param {object} settings The raw settings.
+   * @returns {Readonly<object>} The checked settings, frozen.
+   */
+  static check(settings) {
+    const raw = settings && typeof settings === 'object' ? settings : {};
+    const D = VinylSettingsChecker.DEFAULTS;
+    const whole = (key, min, max) => ValueCheck.wholeNumber(raw[key], { name: `Vinyl setting ${key}`, min, max, fallback: D[key] });
+    const text = (key) => ValueCheck.text(raw[key], { name: `Vinyl setting ${key}`, fallback: D[key] });
+    const flag = (key) => ValueCheck.boolean(raw[key], { name: `Vinyl setting ${key}`, fallback: D[key] });
+    return Object.freeze({
+      spotifyClientId: text('spotifyClientId'),
+      spotifyScopes: text('spotifyScopes'),
+      redirectPage: text('redirectPage'),
+      loginPage: text('loginPage'),
+      tokenRefreshMarginSeconds: whole('tokenRefreshMarginSeconds', 0, 600),
+      searchResultLimit: whole('searchResultLimit', 1, 10),
+      recentAlbumsCount: whole('recentAlbumsCount', 1, 100),
+      throwbackAlbumsCount: whole('throwbackAlbumsCount', 0, 100),
+      greetings: VinylSettingsChecker.checkGreetings(raw.greetings),
+      playerName: text('playerName'),
+      startVolumePercent: whole('startVolumePercent', 0, 100),
+      playerReadyTimeoutSeconds: whole('playerReadyTimeoutSeconds', 1, 120),
+      needleDropDelaySeconds: ValueCheck.number(raw.needleDropDelaySeconds, {
+        name: 'Vinyl setting needleDropDelaySeconds', min: 0, max: 30, fallback: D.needleDropDelaySeconds,
+      }),
+      albumEndLeadMilliseconds: whole('albumEndLeadMilliseconds', 0, 5000),
+      settingsConfirmSeconds: whole('settingsConfirmSeconds', 1, 30),
+      showNextTrackButton: flag('showNextTrackButton'),
+      showPreviousTrackButton: flag('showPreviousTrackButton'),
+      scratchOnNext: flag('scratchOnNext'),
+      scratchOnPrevious: flag('scratchOnPrevious'),
+      progressRefreshMilliseconds: whole('progressRefreshMilliseconds', 50, 5000),
+      debugLogUrlParameter: text('debugLogUrlParameter'),
+      debugLogMaxLines: whole('debugLogMaxLines', 10, 5000),
+      sounds: VinylSettingsChecker.checkSounds(raw.sounds),
+      messages: VinylSettingsChecker.checkMessages(raw.messages),
+    });
   }
-  return Object.freeze(checked);
+
+  /**
+   * Check the greetings: a list of {beforeHour, text}; bad entries are left out.
+   *
+   * @param {*} greetings
+   * @returns {ReadonlyArray<object>}
+   */
+  static checkGreetings(greetings) {
+    const good = (Array.isArray(greetings) ? greetings : []).filter((g) => g
+      && Number.isInteger(g.beforeHour) && g.beforeHour >= 0 && g.beforeHour <= 24
+      && typeof g.text === 'string' && g.text.trim() !== '');
+    if (good.length === 0 || good.length !== (Array.isArray(greetings) ? greetings.length : -1)) {
+      ValueCheck.reject('Vinyl setting greetings has missing or bad entries', null, false);
+    }
+    const list = good.length > 0 ? good : VinylSettingsChecker.DEFAULTS.greetings;
+    return Object.freeze(list.map((g) => Object.freeze({ beforeHour: g.beforeHour, text: g.text })));
+  }
+
+  /**
+   * Check the sounds: for each kind, a list of variants. A bad variant is left out, with a
+   * warning; a kind left with none gets its default list.
+   *
+   * @param {*} sounds
+   * @returns {Readonly<object>}
+   */
+  static checkSounds(sounds) {
+    const raw = sounds && typeof sounds === 'object' ? sounds : {};
+    const checked = {};
+    for (const [kind, cues] of Object.entries(VinylSettingsChecker.SOUND_CUES)) {
+      const variants = Array.isArray(raw[kind]) ? raw[kind] : [];
+      const good = variants
+        .map((variant, index) => VinylSettingsChecker.checkVariant(variant, cues, `sounds.${kind}[${index}]`))
+        .filter(Boolean);
+      if (good.length === 0) {
+        ValueCheck.reject(`Vinyl setting sounds.${kind} has no usable sounds`, null, false);
+      }
+      const list = good.length > 0 ? good : VinylSettingsChecker.DEFAULTS.sounds[kind];
+      checked[kind] = Object.freeze(list.map((v) => Object.freeze({ ...v })));
+    }
+    return Object.freeze(checked);
+  }
+
+  /**
+   * Check one sound variant.
+   *
+   * @param {*} variant
+   * @param {string[]} cues The cue times this kind needs.
+   * @param {string} name Where the variant is, for the warning.
+   * @returns {object|null} The checked variant, or null when it is bad.
+   */
+  static checkVariant(variant, cues, name) {
+    if (!variant || typeof variant.file !== 'string' || variant.file.trim() === '') {
+      ValueCheck.reject(`Vinyl setting ${name} needs a file`, null, false);
+      return null;
+    }
+    const checked = {
+      file: variant.file,
+      volumePercent: ValueCheck.number(variant.volumePercent, {
+        name: `Vinyl setting ${name}.volumePercent`, min: 0, max: 400, fallback: 100,
+      }),
+      playFromSeconds: ValueCheck.number(variant.playFromSeconds === undefined ? 0 : variant.playFromSeconds, {
+        name: `Vinyl setting ${name}.playFromSeconds`, min: 0, max: 60, fallback: 0,
+      }),
+    };
+    for (const cue of cues) {
+      if (!Number.isFinite(variant[cue]) || variant[cue] < 0 || variant[cue] > 60) {
+        ValueCheck.reject(`Vinyl setting ${name}.${cue} must be a number of seconds from 0 to 60`, null, false);
+        return null;
+      }
+      checked[cue] = variant[cue];
+    }
+    return checked;
+  }
+
+  /**
+   * Check the messages: each must be text; a missing or bad one gets its default.
+   *
+   * @param {*} messages
+   * @returns {Readonly<object>}
+   */
+  static checkMessages(messages) {
+    const raw = messages && typeof messages === 'object' ? messages : {};
+    const checked = {};
+    for (const [key, fallback] of Object.entries(VinylSettingsChecker.DEFAULTS.messages)) {
+      checked[key] = ValueCheck.text(raw[key], { name: `Vinyl setting messages.${key}`, fallback });
+    }
+    return Object.freeze(checked);
+  }
 }
 
-const VINYL_CONFIG = checkVinylSettings(VINYL_SETTINGS);
+const VINYL_CONFIG = VinylSettingsChecker.check(VINYL_SETTINGS);
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { VINYL_SETTINGS, VinylSettingsChecker };
+}

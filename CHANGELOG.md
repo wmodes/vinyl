@@ -13,8 +13,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   requests the player needs), `AlbumEndGuard` (stops at the album's end, before Spotify's Autoplay),
   `PlaybackSettings` and `PlaybackSettingsKeeper` (set the listener's shuffle and repeat aside for an
   album and put them back, confirmed), and `ValueCheck` (the shared check for values handed to a class).
+- The player now plays through the Web Playback SDK: the page is the Spotify player, so the sounds
+  are timed to the music. Choosing an album drops the needle (after `needleDropDelaySeconds`); the
+  music and the crackle start at the drop sound's cue times. Pause and resume are abrupt, with no
+  needle sounds. Next and previous track scratch the record (`scratchOnNext`, `scratchOnPrevious`).
+  After the last track the needle rides the run-out groove and lifts; the crackle stops when it is
+  up (the lift sound's `needleUpSeconds`).
+- A control bar along the bottom (`TurntableControls`): cover, track, album and artist; a progress
+  line that cannot be dragged (a turntable has no seek); previous, pause/resume and next buttons
+  (`showPreviousTrackButton`, `showNextTrackButton`); one volume for the music and the sounds; and a
+  line for messages (no Premium, unsupported browser, blocked sound, and so on).
+- Next is greyed out on the album's last track, so Spotify never goes on to Autoplay; the control
+  bar never shows a track that is not on the album.
+- Sounds come in variants, picked at random each time; each variant has its own volume
+  (`volumePercent`), an optional start point (`playFromSeconds`) and its cue times. New sounds:
+  `needle-lift2.wav` (lulyc, 339450), `scratch4.wav` (musicvision31, 431780) and `scratch5.wav`
+  (trp, 575239), trimmed and levelled with the others.
+- A debug log panel, shown with `?debug` in the player's address (`debugLogUrlParameter`,
+  `debugLogMaxLines`).
+- Every part of the page is a class with one job, built and connected by `VinylApp`: `Turntable`,
+  `SoundEffects`, `RecordKeeper`, `Album`, `SignInGuard`, `LoginButton`, `SearchBox`, `AlbumGrid`,
+  `RecentsList`, `HomePanel`, `PanelSwitcher`, `ControlButtons`, `TurntableControls`, `DomBuilder`
+  and `DebugLog`. All settings live in `js/config.js`, checked by `VinylSettingsChecker`.
 
 ### Changed
+- Signing in asks for three more Spotify permissions (playing in the browser, reading and changing
+  playback), so everyone signs in once more.
+- The Spotify embed player, jQuery and spotify-web-api-js are no longer used.
+- `scratch1.wav` (much louder and longer than the others) moved to `audio/sources/`; the needle lift
+  plays 3 dB louder.
 - `audio/` holds only the sounds the app plays, with plain names; the original recordings (and
   Audition's peak files) moved to `audio/sources/`.
 - New needle lift: richwise's "record deck needle up" (453180) with a slow fade-in. The old
@@ -22,6 +49,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `audio/sources/` as `needle-click-inspectorj.wav`.
 
 ### Fixed
+- Albums with more than 20 tracks play in full (the player plays the album itself, and the end
+  guard reads its whole track list).
+- Albums pushed off the recents list go to "Jump back in" instead of being lost, and an album is
+  never in both lists.
+- Album names with apostrophes or markup show as written (cards are built as text, not HTML).
+- Clicking an album no longer runs its click handler once for every time the list was redrawn.
 - The crackle exists again: `audio/crackle.wav` (owlstorm's crackle loop, 371583). The app asked for
   `audio/crackle.wav`, which had never been committed, so no crackle played.
 
@@ -31,6 +64,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   always has no data), the empty-text check in `parseJson` (`JSON.parse('')` throws and is caught the
   same way), and the null check in `PlaybackSettingsKeeper.remember` (saving null over nothing leaves
   nothing saved).
+- `tests/turntable.test.cjs` (10 tests, with the real `AlbumEndGuard` and `PlaybackSettingsKeeper`):
+  the needle drop and its cues, the run-out and lift, leaving the album, pause and resume, skipping,
+  Next on the last track, and the volume. Tests for `AlbumEndGuard.isOnAlbum` and `isLastTrack`.
+  The other new classes have no tests yet; no mutation run yet for this work.
 
 ## [v1.1] - 2026-12-14
 

@@ -57,20 +57,71 @@ class SpotifyPlaybackDevice {
     this.deviceId = null;
     this.stateListeners = [];
     this.errorListeners = [];
+    this.readyWaiters = [];
     this.lastStateKey = undefined;
   }
 
   /**
-   * Create the SDK player and connect it. Call from a click.
+   * Create the SDK player and connect it, or wait again for one that is not ready yet. Call from
+   * a click: the player is made and switched on before anything waits.
    *
    * @returns {Promise<string|null>} The device ID, or null when the player did not become ready
-   *   in time or the SDK refused to connect.
+   *   in time or the SDK refused to connect (a later call tries again).
    */
   async connect() {
-    if (this.player !== null) {
+    if (this.player === null) {
+      try {
+        this.player = this.createPlayer();
+      } catch (err) {
+        console.warn('SpotifyPlaybackDevice: the player could not be made (has the SDK loaded?).');
+        return null;
+      }
+      // Browsers only allow sound after a click; this tells the SDK the click happened.
+      this.player.activateElement();
+      this.listenToPlayer();
+      const accepted = await this.player.connect().catch(() => false);
+      if (!accepted) {
+        console.warn('SpotifyPlaybackDevice: the SDK refused to connect.');
+        this.player = null;
+        return null;
+      }
+    }
+    return this.waitForReady();
+  }
+
+  /**
+   * The device ID once the player is ready.
+   *
+   * @returns {Promise<string|null>} Null when it is not ready in time.
+   */
+  async waitForReady() {
+    if (this.deviceId !== null) {
       return this.deviceId;
     }
-    this.player = new this.PlayerClass({
+    const deviceId = await new Promise((resolve) => {
+      const timer = this.schedule(() => {
+        this.readyWaiters = this.readyWaiters.filter((w) => w !== waiter);
+        resolve(null);
+      }, this.readyTimeoutMs);
+      const waiter = (id) => {
+        this.cancel(timer);
+        resolve(id);
+      };
+      this.readyWaiters.push(waiter);
+    });
+    if (deviceId === null) {
+      console.warn('SpotifyPlaybackDevice: the player did not become ready in time.');
+    }
+    return deviceId;
+  }
+
+  /**
+   * Make the SDK player, which asks for a fresh token whenever it needs one.
+   *
+   * @returns {object} The SDK player.
+   */
+  createPlayer() {
+    return new this.PlayerClass({
       name: this.name,
       volume: this.volume,
       getOAuthToken: (callback) => {
@@ -81,33 +132,16 @@ class SpotifyPlaybackDevice {
         });
       },
     });
-    // Browsers only allow sound after a click; this tells the SDK the click happened.
-    this.player.activateElement();
-    this.listenToPlayer();
-    const ready = new Promise((resolve) => {
-      this.player.addListener('ready', ({ device_id: deviceId }) => resolve(deviceId));
-    });
-    let timer = null;
-    const timeout = new Promise((resolve) => {
-      timer = this.schedule(() => resolve(null), this.readyTimeoutMs);
-    });
-    const accepted = await this.player.connect().catch(() => false);
-    if (!accepted) {
-      this.cancel(timer);
-      console.warn('SpotifyPlaybackDevice: the SDK refused to connect.');
-      return null;
-    }
-    const deviceId = await Promise.race([ready, timeout]);
-    this.cancel(timer);
-    if (deviceId === null) {
-      console.warn('SpotifyPlaybackDevice: the player did not become ready in time.');
-    }
-    this.deviceId = deviceId;
-    return deviceId;
   }
 
   /** Attach the SDK listeners this class turns into its own reports. */
   listenToPlayer() {
+    this.player.addListener('ready', ({ device_id: deviceId }) => {
+      this.deviceId = deviceId;
+      const waiters = this.readyWaiters;
+      this.readyWaiters = [];
+      waiters.forEach((waiter) => waiter(deviceId));
+    });
     this.player.addListener('not_ready', () => {
       this.deviceId = null;
     });
@@ -230,14 +264,25 @@ class SpotifyPlaybackDevice {
     return this.command('next track', () => this.player.nextTrack());
   }
 
+  /** @returns {Promise<boolean>} Whether the skip back was sent. */
+  async previousTrack() {
+    return this.command('previous track', () => this.player.previousTrack());
+  }
+
   /**
+   * Set the volume. Before the player is made, the volume is kept for when it is.
+   *
    * @param {number} volume From 0 to 1.
-   * @returns {Promise<boolean>} Whether the change was sent.
+   * @returns {Promise<boolean>} Whether the change was sent (false before the player is made).
    */
   async setVolume(volume) {
     const checked = ValueCheck.number(volume, {
       name: 'SpotifyPlaybackDevice setVolume', min: 0, max: 1, fallback: this.volume,
     });
+    this.volume = checked;
+    if (this.player === null) {
+      return false;
+    }
     return this.command('set volume', () => this.player.setVolume(checked));
   }
 

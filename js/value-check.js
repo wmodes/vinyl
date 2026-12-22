@@ -58,6 +58,20 @@ class ValueCheck {
   }
 
   /**
+   * True or false.
+   *
+   * @param {*} value
+   * @param {{name: string, fallback: boolean, strict?: boolean}} spec
+   * @returns {boolean}
+   */
+  static boolean(value, { name, fallback, strict = false }) {
+    if (typeof value === 'boolean') {
+      return value;
+    }
+    return ValueCheck.reject(`${name} must be true or false`, fallback, strict);
+  }
+
+  /**
    * A function.
    *
    * @param {*} value

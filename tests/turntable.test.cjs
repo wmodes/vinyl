@@ -1,0 +1,204 @@
+/**
+ * Tests for Turntable, through its public interface, with the real AlbumEndGuard and
+ * PlaybackSettingsKeeper and fakes for Spotify, the sounds and the clock.
+ * Run: node --test 'tests/*.test.cjs'
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+globalThis.ValueCheck = require('../js/value-check.js');
+globalThis.Album = require('../js/album.js');
+globalThis.PlaybackSettings = require('../js/playback-settings.js');
+globalThis.PlaybackSettingsKeeper = require('../js/playback-settings-keeper.js');
+globalThis.AlbumEndGuard = require('../js/album-end-guard.js');
+const Turntable = require('../js/turntable.js');
+
+const ALBUM = new Album({ id: '1234567890abcdefghijkl', name: 'Closing Time', artist: 'Tom Waits' });
+const TRACKS = ['spotify:track:a', 'spotify:track:b', 'spotify:track:c'];
+const VARIANTS = {
+  needleDrop: { file: 'drop', musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 },
+  needleLift: { file: 'lift', playFromSeconds: 3, needleUpSeconds: 6.6 },
+  scratch: { file: 'scratch' },
+};
+
+/** A clock whose timers run only when it is advanced. */
+class FakeClock {
+  constructor() { this.now = 0; this.timers = []; }
+  schedule(fn, ms) { const t = { fn, at: this.now + ms, done: false }; this.timers.push(t); return t; }
+  cancel(t) { if (t) { t.done = true; } }
+  /** Move time on, running each timer that comes due, in time order. */
+  async advance(ms) {
+    const end = this.now + ms;
+    for (;;) {
+      const due = this.timers.filter((t) => !t.done && t.at <= end).sort((x, y) => x.at - y.at)[0];
+      if (!due) { break; }
+      this.now = due.at;
+      due.done = true;
+      due.fn();
+      await settle();
+    }
+    this.now = end;
+  }
+}
+
+/** Let pending promises run. */
+async function settle() {
+  for (let i = 0; i < 20; i += 1) { await Promise.resolve(); }
+}
+
+/** A turntable wired as the app wires it; returns it and what happened, with times. */
+function makeTurntable() {
+  const clock = new FakeClock();
+  const events = [];
+  const log = (what) => events.push({ at: clock.now, what });
+  const device = {
+    deviceId: 'device1',
+    state: null,                 // what currentState() reports
+    currentState: async () => device.state,
+    connect: async () => 'device1',
+    waitForState: async () => null,
+    pause: async () => { log('music paused'); return true; },
+    resume: async () => { log('music resumed'); return true; },
+    nextTrack: async () => { log('next track'); return true; },
+    previousTrack: async () => { log('previous track'); return true; },
+    setVolume: async (v) => { log(`music volume ${v}`); return true; },
+  };
+  const api = {
+    getAlbumTrackUris: async () => TRACKS,
+    getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
+    transferPlayback: async () => true,
+    applySettings: async () => true,
+    playAlbum: async () => { log('music starts'); return true; },
+  };
+  const sounds = {
+    unlock: () => {},
+    choose: (kind) => VARIANTS[kind] || null,
+    play: (variant) => { log(`sound ${variant.file}`); return true; },
+    startCrackle: () => log('crackle on'),
+    stopCrackle: () => log('crackle off'),
+    setVolume: (v) => log(`sounds volume ${v}`),
+  };
+  const settingsKeeper = new PlaybackSettingsKeeper({
+    api, device, albumOrder: PlaybackSettings.ALBUM_ORDER, confirmTimeoutMs: 1000,
+  });
+  let turntable = null;
+  const guard = new AlbumEndGuard({
+    leadMs: 500,
+    pause: () => device.pause(),
+    onEnd: (reason) => turntable.albumEnded(reason),
+    schedule: (fn, ms) => clock.schedule(fn, ms),
+    cancel: (t) => clock.cancel(t),
+  });
+  turntable = new Turntable({
+    device, api, guard, settingsKeeper, sounds,
+    needleDropDelayMs: 500,
+    settingsWaitMs: 1000,
+    scratchOnNext: true,
+    scratchOnPrevious: true,
+    schedule: (fn, ms) => clock.schedule(fn, ms),
+    cancel: (t) => clock.cancel(t),
+  });
+  const what = () => events.map((e) => e.what);
+  const at = (name) => (events.filter((e) => e.what === name).at(-1) || {}).at;   // the latest
+  return { turntable, guard, clock, events, what, at };
+}
+
+/** An SDK-like state. */
+function state(uri, { position = 0, duration = 60000, paused = false } = {}) {
+  return { position, duration, paused, track_window: { current_track: { uri, name: uri } } };
+}
+
+/** Start the album and run it to playing. */
+async function startPlaying(t) {
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(500 + 3500);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+}
+
+test('choosing an album drops the needle, then starts the music and crackle at the cue', async () => {
+  const t = makeTurntable();
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
+  await t.clock.advance(4000);
+  assert.equal(t.at('sound drop'), 500);
+  assert.equal(t.at('music starts'), 4000);
+  assert.equal(t.at('crackle on'), 4000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+});
+
+test('after the last track the needle lifts from the run-out groove', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  const start = t.clock.now;
+  t.guard.update(state(TRACKS[2], { position: 0, duration: 60000 }));
+  await t.clock.advance(70000);
+  // The music stops the lead time before the end; the lift plays then, and the crackle stops
+  // when the needle comes up (needleUpSeconds less playFromSeconds into the sound).
+  assert.equal(t.at('music paused') - start, 59500);
+  assert.equal(t.at('sound lift') - start, 59500);
+  assert.equal(t.at('crackle off') - start, 59500 + 3600);
+  assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
+});
+
+test('leaving the album some other way stops the crackle at once, with no lift', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  const start = t.clock.now;
+  t.guard.update(state('spotify:track:autoplay'));
+  await settle();
+  assert.equal(t.at('crackle off') - start, 0);
+  assert.ok(!t.what().includes('sound lift'));
+  assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
+});
+
+test('a second end report does not lift the needle again', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  await t.turntable.albumEnded(AlbumEndGuard.REASON.LAST_TRACK_ENDED);
+  await t.turntable.albumEnded(AlbumEndGuard.REASON.LAST_TRACK_ENDED);
+  assert.equal(t.what().filter((w) => w === 'sound lift').length, 1);
+});
+
+test('pause and resume stop and start the crackle with the music, without needle sounds', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  const before = t.events.length;
+  await t.turntable.pause();
+  await t.turntable.resume();
+  assert.deepEqual(t.what().slice(before), ['crackle off', 'music paused', 'crackle on', 'music resumed']);
+});
+
+test('next and previous track scratch, then skip', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  const before = t.events.length;
+  await t.turntable.nextTrack();
+  await t.turntable.previousTrack();
+  assert.deepEqual(t.what().slice(before), ['sound scratch', 'next track', 'sound scratch', 'previous track']);
+});
+
+test('next does nothing on the last track, so Spotify never goes past the album', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  t.turntable.device.state = state(TRACKS[2]);
+  const before = t.events.length;
+  assert.equal(await t.turntable.nextTrack(), false);
+  assert.deepEqual(t.what().slice(before), []);
+  assert.equal(t.turntable.canSkipForward(state(TRACKS[2])), false);
+  assert.equal(t.turntable.canSkipForward(state(TRACKS[1])), true);
+});
+
+test('only the album\'s own tracks count as album tracks', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  assert.equal(t.turntable.isAlbumTrack(state(TRACKS[0])), true);
+  assert.equal(t.turntable.isAlbumTrack(state('spotify:track:autoplay')), false);
+  assert.equal(t.turntable.isAlbumTrack(null), false);
+});
+
+test('the volume sets the music and the sounds together', async () => {
+  const t = makeTurntable();
+  await t.turntable.setVolume(0.3);
+  assert.deepEqual(t.what(), ['sounds volume 0.3', 'music volume 0.3']);
+});

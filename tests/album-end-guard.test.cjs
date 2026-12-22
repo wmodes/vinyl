@@ -179,3 +179,26 @@ test('a bad lead time falls back with a warning; strict raises', (t) => {
   assert.equal(warn.mock.callCount(), 1);
   assert.throws(() => new AlbumEndGuard({ leadMs: -1, pause() {}, onEnd() {}, strict: true }), TypeError);
 });
+
+test('isOnAlbum: album tracks (or their relinked originals) only', () => {
+  const { guard } = makeGuard();
+  assert.equal(guard.isOnAlbum(state('a')), false);
+  guard.watch(['a', 'b', 'c']);
+  assert.equal(guard.isOnAlbum(state('b')), true);
+  assert.equal(guard.isOnAlbum(state('x', { linkedFrom: 'c' })), true);
+  assert.equal(guard.isOnAlbum(state('x')), false);
+  assert.equal(guard.isOnAlbum(null), false);
+  assert.equal(guard.isOnAlbum({ track_window: {} }), false);
+});
+
+test('isLastTrack: the album\'s last track only', () => {
+  const { guard } = makeGuard();
+  assert.equal(guard.isLastTrack(state('c')), false);
+  guard.watch(['a', 'b', 'c']);
+  assert.equal(guard.isLastTrack(state('c')), true);
+  assert.equal(guard.isLastTrack(state('x', { linkedFrom: 'c' })), true);
+  assert.equal(guard.isLastTrack(state('b')), false);
+  assert.equal(guard.isLastTrack(null), false);
+  guard.stopWatching();
+  assert.equal(guard.isLastTrack(state('c')), false);
+});

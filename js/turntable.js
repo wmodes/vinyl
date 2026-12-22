@@ -1,0 +1,402 @@
+/**
+ * Turntable: plays one album as a record.
+ *
+ * Playing an album: the turntable takes over the listener's Spotify playback, sets the album
+ * order (no shuffle, no repeat; the listener's own settings are saved), and drops the needle.
+ * The music starts when the needle lands, and the crackle when the drop is past its loud part
+ * (both are cue times of the drop sound). Pause and resume stop and start the music and the
+ * crackle abruptly. Next track plays a scratch (if turned on) and skips.
+ *
+ * The album's end is watched by an AlbumEndGuard, which calls albumEnded() when it has paused
+ * the player. When the last track has played out, the needle rides the run-out groove: the
+ * needle-lift sound plays after the music, and the crackle stops when the needle comes up (a
+ * cue time of the lift sound). The listener's settings are put back then.
+ *
+ * Listeners hear about status changes (onChange) and problems (onProblem).
+ *
+ * Usable in the browser as a plain script (defines the global Turntable) and in Node for tests
+ * (module.exports). Needs the globals Album, AlbumEndGuard, PlaybackSettings,
+ * PlaybackSettingsKeeper and ValueCheck.
+ */
+class Turntable {
+  /** What the turntable is doing. */
+  static STATUS = Object.freeze({
+    IDLE: 'idle',         // no album
+    STARTING: 'starting', // an album is being set up; the needle is on its way down
+    PLAYING: 'playing',
+    PAUSED: 'paused',
+    ENDED: 'ended',       // the album played out (or playback left it)
+  });
+
+  /** Problems reported to onProblem listeners. */
+  static PROBLEM = Object.freeze({
+    PLAYER_NOT_READY: 'playerNotReady',   // the Spotify player could not be connected
+    ALBUM_UNAVAILABLE: 'albumUnavailable', // the album's tracks could not be read
+  });
+
+  /**
+   * @param {object} options
+   * @param {SpotifyPlaybackDevice} options.device This page's Spotify player.
+   * @param {SpotifyApiClient} options.api The Web API.
+   * @param {AlbumEndGuard} options.guard Watches for the album's end; wired to call
+   *   albumEnded().
+   * @param {PlaybackSettingsKeeper} options.settingsKeeper Sets the listener's shuffle and repeat
+   *   aside and puts them back.
+   * @param {SoundEffects} options.sounds The turntable's sounds.
+   * @param {number} options.needleDropDelayMs Wait this long after setting up before the needle drops.
+   * @param {number} options.settingsWaitMs How long to wait for the player to report the settings it
+   *   took over, when nothing was playing elsewhere.
+   * @param {boolean} options.scratchOnNext Whether skipping to the next track plays a scratch.
+   * @param {boolean} options.scratchOnPrevious Whether going back a track plays a scratch.
+   * @param {Function} [options.schedule] setTimeout, injectable for tests.
+   * @param {Function} [options.cancel] clearTimeout, injectable for tests.
+   * @param {boolean} [options.strict=false] Raise on bad values instead of warning.
+   */
+  constructor({
+    device,
+    api,
+    guard,
+    settingsKeeper,
+    sounds,
+    needleDropDelayMs,
+    settingsWaitMs,
+    scratchOnNext,
+    scratchOnPrevious,
+    schedule = (fn, ms) => setTimeout(fn, ms),
+    cancel = (id) => clearTimeout(id),
+    strict = false,
+  }) {
+    this.device = device;
+    this.api = api;
+    this.guard = guard;
+    this.settingsKeeper = settingsKeeper;
+    this.sounds = sounds;
+    this.needleDropDelayMs = ValueCheck.wholeNumber(needleDropDelayMs, {
+      name: 'Turntable needleDropDelayMs', min: 0, max: 60000, fallback: 2000, strict,
+    });
+    this.settingsWaitMs = ValueCheck.wholeNumber(settingsWaitMs, {
+      name: 'Turntable settingsWaitMs', min: 0, max: 60000, fallback: 3000, strict,
+    });
+    this.scratchOnNext = ValueCheck.boolean(scratchOnNext, {
+      name: 'Turntable scratchOnNext', fallback: true, strict,
+    });
+    this.scratchOnPrevious = ValueCheck.boolean(scratchOnPrevious, {
+      name: 'Turntable scratchOnPrevious', fallback: true, strict,
+    });
+    this.schedule = schedule;
+    this.cancel = cancel;
+    this.currentStatus = Turntable.STATUS.IDLE;
+    this.currentAlbum = null;
+    this.run = null;            // the album start under way; a newer one makes older ones stop
+    this.timers = new Set();
+    this.changeListeners = [];
+    this.problemListeners = [];
+  }
+
+  /** @returns {string} One of Turntable.STATUS. */
+  status() {
+    return this.currentStatus;
+  }
+
+  /** @returns {Album|null} The album on the turntable. */
+  album() {
+    return this.currentAlbum;
+  }
+
+  /**
+   * Play an album from its first track. Call from a click: the player and the sounds are
+   * switched on here, before anything waits, so the browser lets them play.
+   *
+   * @param {Album} album
+   * @returns {Promise<boolean>} Whether the album started (false if a newer album replaced it).
+   */
+  playAlbum(album) {
+    if (!(album instanceof Album)) {
+      console.warn('Turntable playAlbum: not an album; ignored.');
+      return Promise.resolve(false);
+    }
+    this.sounds.unlock();
+    const connecting = this.device.connect();
+    return this.startAlbum(album, connecting);
+  }
+
+  /**
+   * Set an album up and schedule the needle drop.
+   *
+   * @param {Album} album
+   * @param {Promise<string|null>} connecting The player's connection, under way.
+   * @returns {Promise<boolean>}
+   */
+  async startAlbum(album, connecting) {
+    const run = {};
+    this.run = run;
+    const wasPlaying = this.currentStatus === Turntable.STATUS.PLAYING;
+    this.cancelTimers();
+    this.guard.stopWatching();
+    this.sounds.stopCrackle();
+    this.setStatus(Turntable.STATUS.STARTING, album);
+    if (wasPlaying) {
+      await this.device.pause();
+    }
+    const deviceId = await connecting;
+    if (run !== this.run) {
+      return false;
+    }
+    if (!deviceId) {
+      return this.fail(Turntable.PROBLEM.PLAYER_NOT_READY);
+    }
+    const trackUris = await this.api.getAlbumTrackUris(album.id);
+    if (run !== this.run) {
+      return false;
+    }
+    if (trackUris.length === 0) {
+      return this.fail(Turntable.PROBLEM.ALBUM_UNAVAILABLE);
+    }
+    await this.takeOver(deviceId);
+    if (run !== this.run) {
+      return false;
+    }
+    this.guard.watch(trackUris);
+    this.later(this.needleDropDelayMs, () => this.dropNeedle(album, deviceId));
+    return true;
+  }
+
+  /**
+   * Make this player the one that plays, with album order; the listener's own settings are
+   * saved first.
+   *
+   * @param {string} deviceId
+   * @returns {Promise<void>}
+   */
+  async takeOver(deviceId) {
+    this.settingsKeeper.remember(PlaybackSettings.fromApiState(await this.api.getPlaybackState()));
+    await this.api.transferPlayback(deviceId);
+    if (this.settingsKeeper.savedSettings() === null) {
+      // Nothing was playing elsewhere: read the settings this player took over instead.
+      const state = await this.device.waitForState((s) => s !== null, this.settingsWaitMs);
+      this.settingsKeeper.remember(PlaybackSettings.fromDeviceState(state));
+    }
+    await this.settingsKeeper.setAlbumOrder(deviceId);
+  }
+
+  /**
+   * Play the needle drop; start the music and the crackle at its cue times.
+   *
+   * @param {Album} album
+   * @param {string} deviceId
+   */
+  dropNeedle(album, deviceId) {
+    const drop = this.sounds.choose('needleDrop');
+    this.sounds.play(drop);
+    const musicMs = drop ? Math.round(drop.musicStartsSeconds * 1000) : 0;
+    const crackleMs = drop ? Math.round(drop.crackleStartsSeconds * 1000) : 0;
+    this.later(musicMs, () => {
+      this.api.playAlbum(album.id, deviceId);
+      this.setStatus(Turntable.STATUS.PLAYING, album);
+    });
+    this.later(crackleMs, () => this.sounds.startCrackle());
+  }
+
+  /**
+   * Stop the music and the crackle, abruptly.
+   *
+   * @returns {Promise<boolean>} Whether a pause was sent (false when not playing).
+   */
+  async pause() {
+    if (this.currentStatus !== Turntable.STATUS.PLAYING) {
+      return false;
+    }
+    this.sounds.stopCrackle();
+    this.setStatus(Turntable.STATUS.PAUSED, this.currentAlbum);
+    return this.device.pause();
+  }
+
+  /**
+   * Start the music and the crackle again, abruptly.
+   *
+   * @returns {Promise<boolean>} Whether a resume was sent (false when not paused).
+   */
+  async resume() {
+    if (this.currentStatus !== Turntable.STATUS.PAUSED) {
+      return false;
+    }
+    this.sounds.unlock();
+    this.sounds.startCrackle();
+    this.setStatus(Turntable.STATUS.PLAYING, this.currentAlbum);
+    return this.device.resume();
+  }
+
+  /**
+   * Whether a player state is on the album playing now; the control bar shows only those.
+   *
+   * @param {object|null} state
+   * @returns {boolean}
+   */
+  isAlbumTrack(state) {
+    return this.guard.isOnAlbum(state);
+  }
+
+  /**
+   * Whether a player state can skip ahead: not on the album's last track, as a record has
+   * nothing after its last groove (and Spotify would go on to other music).
+   *
+   * @param {object|null} state
+   * @returns {boolean}
+   */
+  canSkipForward(state) {
+    return !this.guard.isLastTrack(state);
+  }
+
+  /**
+   * Skip to the next track, with a scratch if turned on; not from the last track.
+   *
+   * @returns {Promise<boolean>} Whether the skip was sent (false when not playing or on the
+   *   last track).
+   */
+  async nextTrack() {
+    if (this.currentStatus !== Turntable.STATUS.PLAYING) {
+      return false;
+    }
+    if (!this.canSkipForward(await this.device.currentState())) {
+      return false;
+    }
+    if (this.scratchOnNext) {
+      this.sounds.play(this.sounds.choose('scratch'));
+    }
+    return this.device.nextTrack();
+  }
+
+  /**
+   * Go back to the previous track, with a scratch if turned on.
+   *
+   * @returns {Promise<boolean>} Whether the skip back was sent (false when not playing).
+   */
+  async previousTrack() {
+    if (this.currentStatus !== Turntable.STATUS.PLAYING) {
+      return false;
+    }
+    if (this.scratchOnPrevious) {
+      this.sounds.play(this.sounds.choose('scratch'));
+    }
+    return this.device.previousTrack();
+  }
+
+  /**
+   * Set the volume of the music and the sounds together.
+   *
+   * @param {number} volume From 0 to 1.
+   * @returns {Promise<boolean>} Whether the music's volume was sent (false before the player is
+   *   made; it is kept for then).
+   */
+  async setVolume(volume) {
+    this.sounds.setVolume(volume);
+    return this.device.setVolume(volume);
+  }
+
+  /**
+   * The album is over and the guard has paused the player. After the last track played out,
+   * the needle lifts from the run-out groove; when the album was left some other way, the
+   * crackle stops at once. Then the listener's settings are put back.
+   *
+   * @param {string} reason An AlbumEndGuard.REASON.
+   * @returns {Promise<void>}
+   */
+  async albumEnded(reason) {
+    const wasPlaying = this.currentStatus === Turntable.STATUS.PLAYING;
+    this.setStatus(Turntable.STATUS.ENDED, this.currentAlbum);
+    if (wasPlaying && reason === AlbumEndGuard.REASON.LAST_TRACK_ENDED) {
+      this.liftNeedle();
+    } else {
+      this.sounds.stopCrackle();
+    }
+    const restored = await this.settingsKeeper.restore(this.device.deviceId);
+    if (restored === PlaybackSettingsKeeper.RESTORE.NOT_APPLIED) {
+      console.warn(`Turntable: the album ended (${reason}) but Spotify did not take the listener's settings back; will try again at the next album end.`);
+    }
+  }
+
+  /**
+   * Play the needle lift; the crackle stops when the needle comes up (its needleUpSeconds cue,
+   * counted from where the sound starts playing, its playFromSeconds).
+   */
+  liftNeedle() {
+    const lift = this.sounds.choose('needleLift');
+    this.sounds.play(lift);
+    const upMs = lift ? Math.max(0, Math.round((lift.needleUpSeconds - lift.playFromSeconds) * 1000)) : 0;
+    this.later(upMs, () => this.sounds.stopCrackle());
+  }
+
+  /**
+   * Listen to status changes.
+   *
+   * @param {Function} listener Called with (status, album).
+   * @returns {Function} Call it to stop listening.
+   */
+  onChange(listener) {
+    this.changeListeners.push(listener);
+    return () => {
+      this.changeListeners = this.changeListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /**
+   * Listen to problems.
+   *
+   * @param {Function} listener Called with a Turntable.PROBLEM.
+   * @returns {Function} Call it to stop listening.
+   */
+  onProblem(listener) {
+    this.problemListeners.push(listener);
+    return () => {
+      this.problemListeners = this.problemListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /**
+   * Report a problem and go idle.
+   *
+   * @param {string} problem A Turntable.PROBLEM.
+   * @returns {boolean} false, for the caller to return.
+   */
+  fail(problem) {
+    this.setStatus(Turntable.STATUS.IDLE, null);
+    this.problemListeners.forEach((listener) => listener(problem));
+    return false;
+  }
+
+  /**
+   * Change the status and tell the listeners.
+   *
+   * @param {string} status
+   * @param {Album|null} album
+   */
+  setStatus(status, album) {
+    this.currentStatus = status;
+    this.currentAlbum = album;
+    this.changeListeners.forEach((listener) => listener(status, album));
+  }
+
+  /**
+   * Run something later; cancelled when another album starts.
+   *
+   * @param {number} ms
+   * @param {Function} fn
+   */
+  later(ms, fn) {
+    const timer = this.schedule(() => {
+      this.timers.delete(timer);
+      fn();
+    }, ms);
+    this.timers.add(timer);
+  }
+
+  /** Cancel everything scheduled. */
+  cancelTimers() {
+    this.timers.forEach((timer) => this.cancel(timer));
+    this.timers.clear();
+  }
+}
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = Turntable;
+}

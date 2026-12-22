@@ -10,6 +10,9 @@
  * Spotify may ignore a pause sent while it loads a track, so the pause is sent again with each
  * state until it holds. Playing an album track again makes the album live again.
  *
+ * It holds the album's track list, so it also answers whether a state is on the album and
+ * whether it is on the last track (isOnAlbum, isLastTrack).
+ *
  * Usable in the browser as a plain script (defines the global AlbumEndGuard) and in Node for
  * tests (module.exports). Needs the global ValueCheck.
  */
@@ -61,6 +64,40 @@ class AlbumEndGuard {
     this.albumUris = new Set(uris);
     this.lastUri = uris.length > 0 ? uris[uris.length - 1] : null;
     this.ended = false;
+  }
+
+  /**
+   * Whether a state is playing (or paused on) a track of the watched album.
+   *
+   * @param {object|null} state The SDK's playback state.
+   * @returns {boolean} False when there is no track or no album.
+   */
+  isOnAlbum(state) {
+    const uris = AlbumEndGuard.currentUris(state);
+    return uris.some((uri) => this.albumUris.has(uri));
+  }
+
+  /**
+   * Whether a state is on the watched album's last track.
+   *
+   * @param {object|null} state The SDK's playback state.
+   * @returns {boolean} False when there is no track or no album.
+   */
+  isLastTrack(state) {
+    return this.lastUri !== null && AlbumEndGuard.currentUris(state).includes(this.lastUri);
+  }
+
+  /**
+   * The URIs of a state's current track.
+   *
+   * @param {object|null} state
+   * @returns {string[]} Empty when there is no current track.
+   */
+  static currentUris(state) {
+    if (!state || !state.track_window || !state.track_window.current_track) {
+      return [];
+    }
+    return AlbumEndGuard.urisOf(state.track_window.current_track);
   }
 
   /** Stop watching: no album, no pending pause. */
