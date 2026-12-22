@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.2] - 2026-12-22
+
 ### Added
 - `experiments/playback-sdk.html`: a standalone test page for the Spotify Web Playback SDK (does it
   connect on the Personal tier, can it play an album in order and stop at its end, how precise is
@@ -163,5 +165,6 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.2]: https://github.com/wmodes/vinyl/releases/tag/v1.2
 [v1.1]: https://github.com/wmodes/vinyl/releases/tag/v1.1
 [v1.0]: https://github.com/wmodes/vinyl/releases/tag/v1.0
