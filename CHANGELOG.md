@@ -114,6 +114,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   and `HomePanel` (the turntable card, the rows, the greeting's fade). 212 tests in all.
 - Tests for `SearchKeeper`, the search's paging, playable tracks, the starting track, an album
   Spotify refuses, and failed requests' reasons. 230 tests in all.
+- Mutation run on the shelf, Browse and playable-track code: 75 one-line mutations, all killed
+  except three equivalent mutants: dealing while `dealt <= count` (the inner loop already stops at
+  the count), "Jump back in" sorting without its newest-first tie-break (JavaScript's sort is
+  stable, so ties keep their order), and a looser check of Spotify's error reply (every reply it
+  lets through still gives no reason). New tests for the ten real survivors. 237 tests in all.
 - Mutation run: 63 one-line mutations, all killed except two equivalent mutants: dropping the
   `lastUri !== null` check in `AlbumEndGuard.isLastTrack` (a track's URIs never include null), and
   the `!== null` check in `DebugLog.textOf` (null written as JSON is the same text, `null`).

@@ -193,9 +193,10 @@ test('searchAlbums: a blank query sends nothing; a failure or odd reply gives no
 
 test('searchAlbums: a limit out of range falls back to 10, with a warning', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
-  const fetchFn = fakeFetch({ status: 200, json: { albums: { items: [] } } });
-  const { api } = makeClient({ fetchFn });
-  await api.searchAlbums('x', 51);
+  const full = { status: 200, json: { albums: { items: Array.from({ length: 10 }, (_, n) => ({ id: n })) } } };
+  const fetchFn = fakeFetch(full, full);
+  await makeClient({ fetchFn }).api.searchAlbums('x', 51);
+  assert.equal(fetchFn.calls.length, 1);   // 10, so one page
   assert.equal(new URL(fetchFn.calls[0].url).searchParams.get('limit'), '10');
   assert.equal(warn.mock.callCount(), 1);
 });
@@ -289,8 +290,10 @@ test('a failed request\'s warning carries Spotify\'s own reason, when it gives o
     { status: 403, json: { error: { status: 403, message: 'Player command failed: Restriction violated', reason: 'UNKNOWN' } } },
     { status: 403, text: 'not json' },
     { status: 404, json: { error: { status: 404, message: 'Device not found' } } },
+    { status: 429, json: { error: { status: 429, message: ' ', reason: 'RATE' } } },
   );
   const { api } = makeClient({ fetchFn });
+  await api.getPlaybackState();
   await api.getPlaybackState();
   await api.getPlaybackState();
   await api.getPlaybackState();
@@ -298,6 +301,7 @@ test('a failed request\'s warning carries Spotify\'s own reason, when it gives o
   assert.match(said[0], /failed: 403 \(Player command failed: Restriction violated, UNKNOWN\)$/);
   assert.match(said[1], /failed: 403$/);
   assert.match(said[2], /failed: 404 \(Device not found\)$/);
+  assert.match(said[3], /failed: 429 \(RATE\)$/);
 });
 
 test('getAlbumTrackUris leaves out tracks Spotify marks as not playable', async () => {

@@ -159,6 +159,7 @@ test('unreadable or odd play counts are skipped', (t) => {
   const odd = new FakeStorage({ playCounts: JSON.stringify({ [good]: 3, short: 2, ['b'.repeat(22)]: -1, ['c'.repeat(22)]: 1.5 }) });
   assert.deepEqual([makeKeeper({ storage: odd }).keeper.playsOf(good)], [3]);
   assert.equal(makeKeeper({ storage: odd }).keeper.playsOf('b'.repeat(22)), 0);
+  assert.equal(makeKeeper({ storage: odd }).keeper.playsOf('short'), 0);
   assert.equal(makeKeeper({ storage: new FakeStorage({ playCounts: '[1,2]' }) }).keeper.playsOf(good), 0);
   assert.equal(makeKeeper({ storage: new FakeStorage({ playCounts: '{bad' }) }).keeper.playsOf(good), 0);
   assert.equal(warn.mock.callCount(), 1);

@@ -169,3 +169,33 @@ test('each artist\'s albums are shuffled once per visit, so the row does not res
   assert.deepEqual(names(await finder.find()), first);
   assert.notDeepEqual(first, ['waits album 2', 'waits album 3']);   // the shuffle did reorder
 });
+
+test('a find asked while another runs waits for it, then refills', async () => {
+  const { finder, records } = makeFinder({ count: 2 });
+  play(records, 'waits', 1, WAITS);
+  const first = finder.find();
+  await Promise.resolve();
+  await Promise.resolve();
+  play(records, 'waits', 2, WAITS);
+  const second = finder.find();
+  assert.deepEqual(names(await first), ['waits album 2', 'waits album 3']);
+  assert.deepEqual(names(await second), ['waits album 4', 'waits album 3']);
+});
+
+test('an artist played twice takes one place among the artists', async () => {
+  const { finder, api, records } = makeFinder({ count: 2 });
+  play(records, 'bvsc', 1, BVSC);
+  play(records, 'waits', 1, WAITS);
+  play(records, 'waits', 2, WAITS);
+  await finder.find();
+  assert.deepEqual(api.asked.artistAlbums, [WAITS, BVSC]);
+});
+
+test('the row handed out is a copy', async () => {
+  const { finder, records } = makeFinder({ count: 2 });
+  play(records, 'waits', 1, WAITS);
+  const first = await finder.find();
+  const dealt = names(first);
+  first.reverse();
+  assert.deepEqual(names(await finder.find()), dealt);
+});

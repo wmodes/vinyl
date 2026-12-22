@@ -116,3 +116,24 @@ test('refill: two played at once get different albums', () => {
   const heard = [by('a', 'A1'), by('a', 'A2')];
   assert.deepEqual(names(OtherAlbumsDealer.refill({ row, artistAlbums: [a], heard })), ['A3', 'A4']);
 });
+
+test('refill: a played album from a later artist is swapped for that artist\'s next, not the first artist\'s', () => {
+  const a = [by('a', 'A1'), by('a', 'A2')];
+  const b = [by('b', 'B1'), by('b', 'B2')];
+  const row = [a[0], b[0]];
+  assert.deepEqual(names(OtherAlbumsDealer.refill({ row, artistAlbums: [a, b], heard: [by('b', 'B1')] })), ['A1', 'B2']);
+});
+
+test('refill never puts one title in the row twice, even across artists', () => {
+  const a = [by('a', 'A1'), by('a', 'Same')];
+  const b = [by('b', 'B1'), by('b', 'Same')];
+  const row = [a[0], b[0]];
+  const heard = [by('a', 'A1'), by('b', 'B1')];
+  assert.deepEqual(names(OtherAlbumsDealer.refill({ row, artistAlbums: [a, b], heard })), ['Same']);
+});
+
+test('refill leaves the piles it is given alone', () => {
+  const a = [by('a', 'A1'), by('a', 'A2'), by('a', 'A3')];
+  OtherAlbumsDealer.refill({ row: [a[0]], artistAlbums: [a], heard: [by('a', 'A1')] });
+  assert.deepEqual(names(a), ['A1', 'A2', 'A3']);
+});

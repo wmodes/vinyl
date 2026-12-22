@@ -280,3 +280,20 @@ test('a refusal for an album already replaced by another is ignored', async () =
   assert.deepEqual(t.problems, []);
   assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
 });
+
+test('a refusal that arrives after the crackle started stops it, and the album end is not watched', async () => {
+  const t = makeTurntable();
+  let refuse;
+  t.api.playAlbum = () => new Promise((resolve) => { refuse = () => resolve(false); });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(4000);
+  assert.equal(t.what().at(-1), 'crackle on');
+  refuse();
+  await settle();
+  assert.equal(t.what().filter((w) => w.startsWith('crackle')).at(-1), 'crackle off');
+  t.guard.update(state(TRACKS[2], { position: 0, duration: 60000 }));
+  await t.clock.advance(70000);
+  assert.ok(!t.what().includes('music paused'));
+  assert.ok(!t.what().includes('sound lift'));
+});
