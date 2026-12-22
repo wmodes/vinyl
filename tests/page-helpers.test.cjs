@@ -1,34 +1,13 @@
 /**
- * Tests for the parts of the page classes that work without a browser: HomePanel.greetingFor,
- * TurntableControls.formatTime, and DebugLog's isWanted, timeOf and textOf. (The rest of each
- * view builds and updates the page, and is checked by looking at it.)
+ * Tests for the parts of the page classes that work without a browser:
+ * TurntableControls.formatTime, and DebugLog's isWanted, timeOf and textOf (HomePanel has its
+ * own file). The rest of each view builds and updates the page, and is checked by looking at it.
  * Run: node --test 'tests/*.test.cjs'
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const HomePanel = require('../js/home-panel.js');
 const TurntableControls = require('../js/turntable-controls.js');
 const DebugLog = require('../js/debug-log.js');
-
-const GREETINGS = [
-  { beforeHour: 12, text: 'Good morning' },
-  { beforeHour: 18, text: 'Good afternoon' },
-  { beforeHour: 24, text: 'Good evening' },
-];
-
-test('HomePanel.greetingFor picks the first greeting whose hour has not come', () => {
-  assert.equal(HomePanel.greetingFor(0, GREETINGS), 'Good morning');
-  assert.equal(HomePanel.greetingFor(11, GREETINGS), 'Good morning');
-  assert.equal(HomePanel.greetingFor(12, GREETINGS), 'Good afternoon');
-  assert.equal(HomePanel.greetingFor(17, GREETINGS), 'Good afternoon');
-  assert.equal(HomePanel.greetingFor(23, GREETINGS), 'Good evening');
-});
-
-test('HomePanel.greetingFor uses the last greeting past them all, and nothing without any', () => {
-  assert.equal(HomePanel.greetingFor(20, GREETINGS.slice(0, 2)), 'Good afternoon');
-  assert.equal(HomePanel.greetingFor(9, []), '');
-  assert.equal(HomePanel.greetingFor(9, null), '');
-});
 
 test('TurntableControls.formatTime shows m:ss', () => {
   assert.equal(TurntableControls.formatTime(0), '0:00');

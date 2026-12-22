@@ -151,6 +151,8 @@ class VinylApp {
       greeting: doc.querySelector('.greeting-title'),
       throwbacks: doc.getElementById('throwbacks'),
       welcome: doc.getElementById('welcome'),
+      welcomeCloser: doc.querySelector('.welcome-dismiss'),
+      storage: win.localStorage,
       throwbackGrid: new AlbumGrid({ container: doc.getElementById('throwback-list'), onPick: pick, showYear: false }),
       greetings: config.greetings,
     });

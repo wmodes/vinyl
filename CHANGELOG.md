@@ -29,6 +29,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   (`volumePercent`), an optional start point (`playFromSeconds`) and its cue times. New sounds:
   `needle-lift2.wav` (lulyc, 339450), `scratch4.wav` (musicvision31, 431780) and `scratch5.wav`
   (trp, 575239), trimmed and levelled with the others.
+- The home page's welcome can be closed (×), and stays closed on later visits.
 - A debug log panel, shown with `?debug` in the player's address (`debugLogUrlParameter`,
   `debugLogMaxLines`).
 - Every part of the page is a class with one job, built and connected by `VinylApp`: `Turntable`,
@@ -40,6 +41,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Signing in asks for three more Spotify permissions (playing in the browser, reading and changing
   playback), so everyone signs in once more.
 - The Spotify embed player, jQuery and spotify-web-api-js are no longer used.
+- The welcome is half as long, in text half again as large.
 - `scratch1.wav` (much louder and longer than the others) moved to `audio/sources/`; the needle lift
   plays 3 dB louder.
 - `audio/` holds only the sounds the app plays, with plain names; the original recordings (and
@@ -73,7 +75,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   every setting's default and warning), and the page classes' helpers (`HomePanel.greetingFor`,
   `TurntableControls.formatTime`, `DebugLog`'s address check and formatting); new tests for
   `ValueCheck.boolean`, `SpotifyApiClient.searchAlbums`, and the player's previous track and volume
-  before connecting. 164 tests in all. The page views that only build and update the page are
+  before connecting, and `HomePanel` (what the home page shows, closing the welcome). 169 tests in all. The page views that only build and update the page are
   checked by looking at it.
 - Mutation run: 63 one-line mutations, all killed except two equivalent mutants: dropping the
   `lastUri !== null` check in `AlbumEndGuard.isLastTrack` (a track's URIs never include null), and

@@ -717,11 +717,33 @@ button[data-ctr="turntable"] {
   */  
 
 #welcome {
+  position: relative;
   background-color: #242424;
   border: 0;
   border-radius: 25px;
   margin: 0 50px 0 50px;
   padding: 0 30px 20px 30px
+}
+
+.welcome-message {
+  font-size: 1.5em;
+}
+
+/* The welcome's close button (HomePanel), in its top-right corner. */
+.welcome-dismiss {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  background: none;
+  border: none;
+  color: var(--text-subdued);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.welcome-dismiss:hover {
+  color: var(--text-base);
 }
 /* ------------------------------------------------------------------
  * The control bar (TurntableControls), inside #player-panel.
