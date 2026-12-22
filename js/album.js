@@ -16,11 +16,12 @@ class Album {
    * @param {string} album.id The Spotify album ID.
    * @param {string} album.name The album's title.
    * @param {string} [album.artist=''] The first artist's name.
+   * @param {string} [album.artistId=''] The first artist's Spotify ID ('' when not known).
    * @param {string} [album.imageUrl=''] The cover image's address.
    * @param {string} [album.year=''] The release year.
    * @throws {TypeError} For a bad ID or a missing name: a bad album is never made.
    */
-  constructor({ id, name, artist = '', imageUrl = '', year = '' }) {
+  constructor({ id, name, artist = '', artistId = '', imageUrl = '', year = '' }) {
     if (typeof id !== 'string' || !Album.ID_PATTERN.test(id)) {
       throw new TypeError('Album: id must be a Spotify ID');
     }
@@ -30,6 +31,8 @@ class Album {
     this.id = id;
     this.name = name;
     this.artist = typeof artist === 'string' ? artist : '';
+    // Albums stored by earlier versions have no artist ID; it is looked up when needed.
+    this.artistId = typeof artistId === 'string' && Album.ID_PATTERN.test(artistId) ? artistId : '';
     this.imageUrl = typeof imageUrl === 'string' ? imageUrl : '';
     this.year = typeof year === 'string' ? year : '';
     Object.freeze(this);
@@ -49,6 +52,7 @@ class Album {
       id: item.id,
       name: item.name,
       artist: Array.isArray(item.artists) && item.artists[0] ? item.artists[0].name : '',
+      artistId: Array.isArray(item.artists) && item.artists[0] ? item.artists[0].id : '',
       imageUrl: Array.isArray(item.images) && item.images[0] ? item.images[0].url : '',
       year: typeof item.release_date === 'string' ? item.release_date.slice(0, 4) : '',
     });
@@ -65,18 +69,35 @@ class Album {
       return null;
     }
     return Album.tryMake({
-      id: stored.id, name: stored.name, artist: stored.artist, imageUrl: stored.image, year: stored.year,
+      id: stored.id,
+      name: stored.name,
+      artist: stored.artist,
+      artistId: stored.artistId,
+      imageUrl: stored.image,
+      year: stored.year,
     });
   }
 
   /**
-   * The album's stored form. The field names are the ones the app has always stored, so
-   * listeners' existing recents still load.
+   * The album's stored form. The field names are the ones the app has always stored (plus
+   * artistId), so listeners' existing recents still load.
    *
-   * @returns {{id: string, name: string, artist: string, image: string, year: string}}
+   * @returns {{id: string, name: string, artist: string, artistId: string, image: string, year: string}}
    */
   toStored() {
-    return { id: this.id, name: this.name, artist: this.artist, image: this.imageUrl, year: this.year };
+    return {
+      id: this.id, name: this.name, artist: this.artist, artistId: this.artistId, image: this.imageUrl, year: this.year,
+    };
+  }
+
+  /**
+   * This album with its artist ID filled in.
+   *
+   * @param {string} artistId
+   * @returns {Album} A new album; an ID that is not a Spotify ID is left out.
+   */
+  withArtistId(artistId) {
+    return Album.tryMake({ ...this, artistId }) || this;
   }
 
   /**

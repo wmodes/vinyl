@@ -5,6 +5,8 @@
  */
 const test = require('node:test');
 const assert = require('node:assert/strict');
+globalThis.ValueCheck = require('../js/value-check.js');
+const Album = require('../js/album.js');
 const HomePanel = require('../js/home-panel.js');
 
 const GREETINGS = [
@@ -12,6 +14,8 @@ const GREETINGS = [
   { beforeHour: 18, text: 'Good afternoon' },
   { beforeHour: 24, text: 'Good evening' },
 ];
+const LABELS = { onTheTurntable: 'On the turntable', lastOnTheTurntable: 'Last on the turntable' };
+const RAIN_DOGS = new Album({ id: '51CvLH7MxsLuFgTwVvzApx', name: 'Rain Dogs', artist: 'Tom Waits', imageUrl: 'cover' });
 
 /** A Storage-like map; can be made to fail. */
 class FakeStorage {
@@ -20,56 +24,124 @@ class FakeStorage {
   setItem(key, value) { if (this.fail) { throw new Error('blocked'); } this.map.set(key, String(value)); }
 }
 
+/** A stand-in element: style, text, classes, and click listeners. */
+function element() {
+  const classes = new Set();
+  const listeners = [];
+  return {
+    style: { display: '' },
+    textContent: '',
+    scrollHeight: 64,
+    getBoundingClientRect: () => ({}),
+    classList: { toggle: (name, on) => (on ? classes.add(name) : classes.delete(name)), contains: (name) => classes.has(name) },
+    addEventListener: (type, fn) => listeners.push(fn),
+    click: () => listeners.forEach((fn) => fn()),
+  };
+}
+
+/** A stand-in AlbumGrid that remembers what it was shown. */
+function grid() {
+  return { shown: null, show(albums) { this.shown = albums; } };
+}
+
 /** A home panel on stand-in elements. */
 function makePanel({ storage = new FakeStorage(), hour = 9 } = {}) {
-  const element = () => ({ style: { display: '' }, textContent: '' });
-  const closer = { listeners: [], addEventListener(type, fn) { this.listeners.push(fn); }, click() { this.listeners.forEach((fn) => fn()); } };
-  const page = { greeting: element(), throwbacks: element(), welcome: element(), closer, shown: null };
+  const picked = [];
+  const timers = [];
+  const page = {
+    greeting: element(),
+    greetingBox: element(),
+    card: { section: element(), label: element(), card: element(), cover: element(), name: element(), artist: element() },
+    jumpBackIn: element(),
+    jumpBackInGrid: grid(),
+    otherAlbums: element(),
+    otherAlbumsGrid: grid(),
+    welcome: element(),
+    closer: element(),
+  };
   const panel = new HomePanel({
     greeting: page.greeting,
-    throwbacks: page.throwbacks,
+    greetingBox: page.greetingBox,
+    turntableCard: page.card,
+    jumpBackIn: page.jumpBackIn,
+    jumpBackInGrid: page.jumpBackInGrid,
+    otherAlbums: page.otherAlbums,
+    otherAlbumsGrid: page.otherAlbumsGrid,
     welcome: page.welcome,
-    welcomeCloser: closer,
+    welcomeCloser: page.closer,
     storage,
-    throwbackGrid: { show: (albums) => { page.shown = albums; } },
     greetings: GREETINGS,
+    labels: LABELS,
+    onPick: (album) => picked.push(album),
     now: () => new Date(2026, 0, 1, hour),
+    setTimer: (fn, ms) => timers.push({ fn, ms }),
   });
-  return { panel, page, storage };
+  return { panel, page, storage, picked, timers };
 }
 
 const visible = (el) => el.style.display !== 'none';
+const EMPTY = { album: null, onTurntable: false, jumpBackIn: [], hasHistory: false };
 
 test('the greeting fits the hour', () => {
   const { panel, page } = makePanel({ hour: 15 });
-  panel.show([]);
+  panel.show(EMPTY);
   assert.equal(page.greeting.textContent, 'Good afternoon');
 });
 
-test('a new listener sees the welcome, not "Jump back in"', () => {
+test('a new listener sees the welcome, and no card or rows', () => {
   const { panel, page } = makePanel();
-  panel.show([]);
+  panel.show(EMPTY);
+  panel.showOtherAlbums([]);
   assert.equal(visible(page.welcome), true);
-  assert.equal(visible(page.throwbacks), false);
+  assert.equal(visible(page.card.section), false);
+  assert.equal(visible(page.jumpBackIn), false);
+  assert.equal(visible(page.otherAlbums), false);
 });
 
-test('a listener with throwbacks sees them, not the welcome', () => {
-  const { panel, page } = makePanel();
-  panel.show(['album']);
-  assert.deepEqual(page.shown, ['album']);
-  assert.equal(visible(page.throwbacks), true);
+test('the album on the turntable shows on the card, which does not play it again', () => {
+  const { panel, page, picked } = makePanel();
+  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });
+  assert.equal(visible(page.card.section), true);
+  assert.equal(page.card.label.textContent, 'On the turntable');
+  assert.equal(page.card.name.textContent, 'Rain Dogs');
+  assert.equal(page.card.artist.textContent, 'Tom Waits');
+  assert.equal(page.card.cover.src, 'cover');
+  assert.equal(page.card.card.classList.contains('playable'), false);
+  page.card.card.click();
+  assert.deepEqual(picked, []);
   assert.equal(visible(page.welcome), false);
+});
+
+test('before anything plays, the card offers the last album played', () => {
+  const { panel, page, picked } = makePanel();
+  panel.show({ album: RAIN_DOGS, onTurntable: false, jumpBackIn: [], hasHistory: true });
+  assert.equal(page.card.label.textContent, 'Last on the turntable');
+  assert.equal(page.card.card.classList.contains('playable'), true);
+  page.card.card.click();
+  assert.deepEqual(picked, [RAIN_DOGS]);
+});
+
+test('the rows show when they have albums', () => {
+  const { panel, page } = makePanel();
+  panel.show({ album: RAIN_DOGS, onTurntable: false, jumpBackIn: ['a', 'b'], hasHistory: true });
+  panel.showOtherAlbums(['c']);
+  assert.deepEqual(page.jumpBackInGrid.shown, ['a', 'b']);
+  assert.deepEqual(page.otherAlbumsGrid.shown, ['c']);
+  assert.equal(visible(page.jumpBackIn), true);
+  assert.equal(visible(page.otherAlbums), true);
+  panel.showOtherAlbums([]);
+  assert.equal(visible(page.otherAlbums), false);
 });
 
 test('closing the welcome hides it and keeps it closed on later visits', () => {
   const { panel, page, storage } = makePanel();
-  panel.show([]);
+  panel.show(EMPTY);
   page.closer.click();
   assert.equal(visible(page.welcome), false);
-  panel.show([]);
+  panel.show(EMPTY);
   assert.equal(visible(page.welcome), false);
   const later = makePanel({ storage });
-  later.panel.show([]);
+  later.panel.show(EMPTY);
   assert.equal(visible(later.page.welcome), false);
 });
 
@@ -78,7 +150,7 @@ test('storage that fails: the welcome shows and closes for this visit, with warn
   const storage = new FakeStorage();
   storage.fail = true;
   const { panel, page } = makePanel({ storage });
-  panel.show([]);
+  panel.show(EMPTY);
   assert.equal(visible(page.welcome), true);
   page.closer.click();
   assert.equal(visible(page.welcome), false);
@@ -96,4 +168,23 @@ test('greetingFor uses the last greeting past them all, and nothing without any'
   assert.equal(HomePanel.greetingFor(20, GREETINGS.slice(0, 2)), 'Good afternoon');
   assert.equal(HomePanel.greetingFor(9, []), '');
   assert.equal(HomePanel.greetingFor(9, null), '');
+});
+
+test('the greeting fades after its delay, from its own height', () => {
+  const { panel, page, timers } = makePanel();
+  panel.fadeGreetingAfter(300000);
+  assert.equal(timers.length, 1);
+  assert.equal(timers[0].ms, 300000);
+  assert.equal(page.greetingBox.classList.contains('greeting-gone'), false);
+  timers[0].fn();
+  assert.equal(page.greetingBox.classList.contains('greeting-gone'), true);
+  assert.equal(page.greetingBox.style.height, '64px');
+});
+
+test('a bad fade delay falls back to 5 minutes, with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { panel, timers } = makePanel();
+  panel.fadeGreetingAfter('soon');
+  assert.equal(timers[0].ms, 300000);
+  assert.equal(warn.mock.callCount(), 1);
 });

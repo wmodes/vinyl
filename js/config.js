@@ -43,8 +43,28 @@ const VINYL_SETTINGS = {
   // How many albums the Recents list holds. Older ones move to "Jump back in". From 1 to 100.
   recentAlbumsCount: 12,
 
-  // How many albums "Jump back in" holds; the oldest drop off. From 0 to 100.
+  // How many albums are kept after they leave the Recents; "Jump back in" shows the most-played
+  // of them. Higher remembers further back; the oldest drop off. From 0 to 100.
   throwbackAlbumsCount: 20,
+
+  // How many albums the home page's "Jump back in" row holds. The row scrolls sideways when it
+  // is wider than the screen. From 1 to 50.
+  jumpBackInAlbumCount: 8,
+
+  // Minutes after the page opens that the home page's greeting ("Good evening") fades away and
+  // its space closes up, every visit. Higher keeps it longer; 0 fades it at once. From 0 to 1440.
+  greetingFadeAfterMinutes: 5,
+
+  // How many albums the home page's "Other albums" row holds (other albums by the artists you
+  // played lately). Higher asks Spotify about more artists. From 1 to 50.
+  otherAlbumsCount: 8,
+
+  // How many of Spotify's search results for each artist "Other albums" looks at. Search ranks
+  // an artist's best-known albums first, so lower keeps the row to familiar albums (Chicago IX
+  // rather than a Christmas album) and higher reaches deeper; other artists' albums and singles
+  // in the results are dropped. Spotify gives 10 per request, so each 10 costs one more request
+  // per artist, once per visit. From 1 to 200.
+  artistAlbumsLookedAtCount: 30,
 
   // The home page greeting by time of day: the first entry whose hour (0 to 24) the clock has
   // not reached yet. Add or reword entries freely.
@@ -139,7 +159,8 @@ const VINYL_SETTINGS = {
   },
 
   //
-  // Messages shown in the control bar
+  // Text shown on the page: messages in the control bar, and the labels of the home page's
+  // album-on-the-turntable card.
   //
   messages: {
     playerNotReady: 'The Spotify player did not start. Try choosing the album again.',
@@ -148,6 +169,8 @@ const VINYL_SETTINGS = {
     browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
     playbackError: 'Spotify could not play that track.',
     clickToPlay: 'Your browser blocked the sound. Click the play button to start it.',
+    onTheTurntable: 'On the turntable',
+    lastOnTheTurntable: 'Last on the turntable',
   },
 };
 
@@ -169,6 +192,10 @@ class VinylSettingsChecker {
     searchResultLimit: 10,
     recentAlbumsCount: 12,
     throwbackAlbumsCount: 20,
+    jumpBackInAlbumCount: 8,
+    greetingFadeAfterMinutes: 5,
+    otherAlbumsCount: 8,
+    artistAlbumsLookedAtCount: 30,
     greetings: [
       { beforeHour: 12, text: 'Good morning' },
       { beforeHour: 18, text: 'Good afternoon' },
@@ -203,6 +230,8 @@ class VinylSettingsChecker {
       browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
       playbackError: 'Spotify could not play that track.',
       clickToPlay: 'Your browser blocked the sound. Click the play button to start it.',
+    onTheTurntable: 'On the turntable',
+    lastOnTheTurntable: 'Last on the turntable',
     },
   });
 
@@ -235,6 +264,10 @@ class VinylSettingsChecker {
       searchResultLimit: whole('searchResultLimit', 1, 10),
       recentAlbumsCount: whole('recentAlbumsCount', 1, 100),
       throwbackAlbumsCount: whole('throwbackAlbumsCount', 0, 100),
+      jumpBackInAlbumCount: whole('jumpBackInAlbumCount', 1, 50),
+      greetingFadeAfterMinutes: whole('greetingFadeAfterMinutes', 0, 1440),
+      otherAlbumsCount: whole('otherAlbumsCount', 1, 50),
+      artistAlbumsLookedAtCount: whole('artistAlbumsLookedAtCount', 1, 200),
       greetings: VinylSettingsChecker.checkGreetings(raw.greetings),
       playerName: text('playerName'),
       startVolumePercent: whole('startVolumePercent', 0, 100),

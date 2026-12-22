@@ -15,6 +15,9 @@ class SpotifyApiClient {
   /** Spotify's Web API root. */
   static API_URL = 'https://api.spotify.com/v1';
 
+  /** Spotify's most results per page of a search (since February 2026). */
+  static SEARCH_PAGE_SIZE = 10;
+
   /** A Spotify ID: 22 letters and digits. */
   static ID_PATTERN = /^[A-Za-z0-9]{22}$/;
 
@@ -62,6 +65,61 @@ class SpotifyApiClient {
     const reply = await this.request('GET', `/search?${params}`);
     const items = reply.ok && reply.data && reply.data.albums ? reply.data.albums.items : null;
     return Array.isArray(items) ? items : [];
+  }
+
+  /**
+   * One album, as Spotify describes it (used to find an album's artist).
+   *
+   * @param {string} albumId A Spotify album ID.
+   * @returns {Promise<object|null>} Spotify's album, or null on failure.
+   */
+  async getAlbum(albumId) {
+    if (!this.isId(albumId, 'album ID')) {
+      return null;
+    }
+    const reply = await this.request('GET', `/albums/${albumId}`);
+    return reply.ok && reply.data && typeof reply.data === 'object' ? reply.data : null;
+  }
+
+  /**
+   * An artist's own albums (proper albums only: no singles or compilations) in Spotify's search
+   * order, which puts an artist's best-known albums first. Searches by name, then keeps only the
+   * albums whose first artist is this one. Follows the search's pages (at most 10 results each)
+   * up to a maximum.
+   *
+   * @param {string} artistId A Spotify artist ID.
+   * @param {string} artistName The artist's name, to search by.
+   * @param {number} maxCount At most this many search results are looked at (rounded up to a
+   *   whole page); fewer are kept.
+   * @returns {Promise<object[]>} Spotify's album items; those read before a failure, or none.
+   */
+  async searchArtistAlbums(artistId, artistName, maxCount) {
+    if (!this.isId(artistId, 'artist ID') || typeof artistName !== 'string' || artistName.trim() === '') {
+      return [];
+    }
+    const max = ValueCheck.wholeNumber(maxCount, {
+      name: 'SpotifyApiClient artist albums count', min: 1, max: 200, fallback: 30, strict: this.strict,
+    });
+    const params = new URLSearchParams({
+      q: `artist:"${artistName.replace(/"/g, '').trim()}"`,
+      type: 'album',
+      limit: String(SpotifyApiClient.SEARCH_PAGE_SIZE),
+    });
+    const items = [];
+    let looked = 0;
+    let path = `/search?${params}`;
+    while (path && looked < max) {
+      const reply = await this.request('GET', path);
+      const albums = reply.ok && reply.data ? reply.data.albums : null;
+      if (!albums || !Array.isArray(albums.items)) {
+        break;
+      }
+      looked += albums.items.length;
+      items.push(...albums.items.filter((item) => item && item.album_type === 'album'
+        && Array.isArray(item.artists) && item.artists[0] && item.artists[0].id === artistId));
+      path = albums.next ? albums.next.replace(SpotifyApiClient.API_URL, '') : null;
+    }
+    return items;
   }
 
   /**

@@ -49,8 +49,9 @@ for the album and put back after.
 - Spotify: `SpotifyAuthenticator` (sign-in and tokens), `SignInGuard` (sends signed-out visitors to
   sign in), `SpotifyApiClient` (Web API requests), `SpotifyPlaybackDevice` (the page as a player).
 - The page: `TurntableControls` (the control bar), `SearchBox`, `AlbumGrid`, `RecentsList`,
-  `HomePanel`, `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`; `RecordKeeper` remembers
-  recent albums and "Jump back in" (throwbacks); `Album` is one album.
+  `HomePanel` (the home page's shelf), `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`;
+  `RecordKeeper` remembers recent albums, "Jump back in" (throwbacks) and play counts;
+  `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row; `Album` is one album.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: interface artwork. `graphics/`: design sources
   (Illustrator and Photoshop files, not used by the app).

@@ -199,3 +199,64 @@ test('searchAlbums: a limit above Spotify\'s maximum falls back, with a warning'
   assert.equal(new URL(fetchFn.calls[0].url).searchParams.get('limit'), '10');
   assert.equal(warn.mock.callCount(), 1);
 });
+
+test('getAlbum asks for one album and gives Spotify\'s description', async () => {
+  const fetchFn = fakeFetch({ status: 200, json: { id: ALBUM, artists: [{ id: 'x' }] } });
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual(await api.getAlbum(ALBUM), { id: ALBUM, artists: [{ id: 'x' }] });
+  assert.equal(fetchFn.calls[0].url, `${API}/albums/${ALBUM}`);
+});
+
+test('getAlbum: a bad ID sends nothing; a failure gives null', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const fetchFn = fakeFetch({ status: 404 });
+  const { api } = makeClient({ fetchFn });
+  assert.equal(await api.getAlbum('bad'), null);
+  assert.equal(fetchFn.calls.length, 0);
+  assert.equal(await api.getAlbum(ALBUM), null);
+});
+
+const OTHER = 'x'.repeat(22);
+/** A search result: an album with its first artist and type. */
+const result = (id, artistId = ALBUM, type = 'album') => ({ id, album_type: type, artists: [{ id: artistId }] });
+
+test('searchArtistAlbums searches by artist, 10 at a time, keeping only their own albums', async () => {
+  const items = [result('a'), result('s', ALBUM, 'single'), result('o', OTHER), result('b')];
+  const fetchFn = fakeFetch({ status: 200, json: { albums: { items } } });
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual((await api.searchArtistAlbums(ALBUM, 'Tom "The" Waits', 30)).map((a) => a.id), ['a', 'b']);
+  const url = new URL(fetchFn.calls[0].url);
+  assert.equal(url.pathname, '/v1/search');
+  assert.equal(url.searchParams.get('q'), 'artist:"Tom The Waits"');
+  assert.equal(url.searchParams.get('type'), 'album');
+  assert.equal(url.searchParams.get('limit'), '10');
+});
+
+test('searchArtistAlbums follows pages until it has looked at the most asked for', async () => {
+  const page = (from, next) => ({ status: 200, json: { albums: { items: [result(from), result(from + 1, OTHER)], next } } });
+  const fetchFn = fakeFetch(page(1, `${API}/search?offset=2`), page(3, `${API}/search?offset=4`), page(5, null));
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual((await api.searchArtistAlbums(ALBUM, 'Waits', 3)).map((a) => a.id), [1, 3]);
+  assert.equal(fetchFn.calls.length, 2);
+  assert.equal(fetchFn.calls[1].url, `${API}/search?offset=2`);
+});
+
+test('searchArtistAlbums keeps the albums read before a failed page; a bad count falls back', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fetchFn = fakeFetch({ status: 200, json: { albums: { items: [result('a')], next: `${API}/next` } } }, { status: 500 });
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual((await api.searchArtistAlbums(ALBUM, 'Waits', 0)).map((a) => a.id), ['a']);
+  assert.equal(warn.mock.callCount(), 2);   // the bad count, the failed page
+});
+
+test('searchArtistAlbums: a bad ID or name sends nothing; a failure or odd reply gives none', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const fetchFn = fakeFetch({ status: 500 }, { status: 200, json: { albums: [] } });
+  const { api } = makeClient({ fetchFn });
+  assert.deepEqual(await api.searchArtistAlbums('bad', 'Waits', 30), []);
+  assert.deepEqual(await api.searchArtistAlbums(ALBUM, '  ', 30), []);
+  assert.deepEqual(await api.searchArtistAlbums(ALBUM, null, 30), []);
+  assert.equal(fetchFn.calls.length, 0);
+  assert.deepEqual(await api.searchArtistAlbums(ALBUM, 'Waits', 30), []);
+  assert.deepEqual(await api.searchArtistAlbums(ALBUM, 'Waits', 30), []);
+});

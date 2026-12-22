@@ -30,6 +30,21 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `needle-lift2.wav` (lulyc, 339450), `scratch4.wav` (musicvision31, 431780) and `scratch5.wav`
   (trp, 575239), trimmed and levelled with the others.
 - The home page's welcome can be closed (×), and stays closed on later visits.
+- The home page is a shelf: the greeting, the album on the turntable (or the last one played,
+  click to play it), then two rows of covers that scroll sideways on narrow screens:
+  - "Other albums": more by the artists in the recents (`otherAlbumsCount`). Each artist's albums
+    are those Spotify's search ranks first, so the best-known ones (`artistAlbumsLookedAtCount`
+    results looked at per artist); albums already played, and editions of them, are left out. They
+    are dealt in turn across the artists, newest artist first, then each artist's albums sit
+    together, oldest first (`OtherAlbumsDealer`, `OtherAlbumsFinder`). The row is dealt once per
+    visit; an album played from it is swapped, in its place, for that artist's next, and nothing
+    else moves. Artists played since join at the next visit.
+  - "Jump back in": the most-played albums no longer in the recents (`jumpBackInAlbumCount`).
+    The record keeper now counts plays.
+- The greeting fades away `greetingFadeAfterMinutes` after the page opens, every visit, and its
+  space closes up.
+- Albums keep their artist's Spotify ID; albums stored before that get it looked up once, when
+  "Other albums" needs it.
 - A debug log panel, shown with `?debug` in the player's address (`debugLogUrlParameter`,
   `debugLogMaxLines`).
 - Every part of the page is a class with one job, built and connected by `VinylApp`: `Turntable`,
@@ -42,6 +57,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   playback), so everyone signs in once more.
 - The Spotify embed player, jQuery and spotify-web-api-js are no longer used.
 - The welcome is half as long, in text half again as large.
+- The control buttons' colour fades start at once and take 0.75 s.
+- The home page's sections sit half as far apart.
 - `scratch1.wav` (much louder and longer than the others) moved to `audio/sources/`; the needle lift
   plays 3 dB louder.
 - `audio/` holds only the sounds the app plays, with plain names; the original recordings (and
@@ -77,6 +94,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `ValueCheck.boolean`, `SpotifyApiClient.searchAlbums`, and the player's previous track and volume
   before connecting, and `HomePanel` (what the home page shows, closing the welcome). 169 tests in all. The page views that only build and update the page are
   checked by looking at it.
+- Tests for the shelf: `OtherAlbumsDealer` (dealing, refilling in place, editions), `OtherAlbumsFinder`
+  (artists, lookups, one deal per visit, finds in turn), play counts and "Jump back in", artist IDs,
+  `SpotifyApiClient.getAlbum` and `searchArtistAlbums` (search by artist, paging, own albums only),
+  and `HomePanel` (the turntable card, the rows, the greeting's fade). 212 tests in all.
 - Mutation run: 63 one-line mutations, all killed except two equivalent mutants: dropping the
   `lastUri !== null` check in `AlbumEndGuard.isLastTrack` (a track's URIs never include null), and
   the `!== null` check in `DebugLog.textOf` (null written as JSON is the same text, `null`).

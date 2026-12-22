@@ -6,7 +6,7 @@
  * player (SpotifyPlaybackDevice), the record itself (Turntable, with AlbumEndGuard,
  * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper), and the views
  * (SearchBox, AlbumGrid, RecentsList, HomePanel, PanelSwitcher, ControlButtons,
- * TurntableControls).
+ * TurntableControls), with OtherAlbumsFinder finding the home page's "Other albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -31,7 +31,10 @@ class VinylApp {
     this.logToDebugLog();
     this.signIn.start();
     this.sounds.load();
-    this.home.show(this.records.throwbacks());
+    this.turntable.onChange(() => this.showShelf());
+    this.home.fadeGreetingAfter(this.config.greetingFadeAfterMinutes * 60 * 1000);
+    this.showShelf();
+    this.findOtherAlbums();
     this.recents.show(this.records.recents());
   }
 
@@ -97,6 +100,13 @@ class VinylApp {
       recentCount: config.recentAlbumsCount,
       throwbackCount: config.throwbackAlbumsCount,
     });
+    this.otherAlbumsFinder = new OtherAlbumsFinder({
+      api: this.api,
+      records: this.records,
+      count: config.otherAlbumsCount,
+      albumsPerArtist: config.artistAlbumsLookedAtCount,
+    });
+    this.otherAlbumsRequest = 0;   // the latest search for "Other albums"; older answers are dropped
   }
 
   /** The Spotify player, the sounds, and the turntable that plays the record. */
@@ -147,14 +157,28 @@ class VinylApp {
     const pick = (album) => this.playAlbum(album);
     this.results = new AlbumGrid({ container: doc.getElementById('results-list'), onPick: pick });
     this.recents = new RecentsList({ container: doc.getElementById('recent-list'), onPick: pick });
+    const card = doc.getElementById('shelf-turntable');
     this.home = new HomePanel({
       greeting: doc.querySelector('.greeting-title'),
-      throwbacks: doc.getElementById('throwbacks'),
+      greetingBox: doc.getElementById('greeting'),
+      turntableCard: {
+        section: card,
+        label: card.querySelector('.shelf-turntable-label'),
+        card: card.querySelector('.turntable-card'),
+        cover: card.querySelector('.turntable-card-cover'),
+        name: card.querySelector('.turntable-card-name'),
+        artist: card.querySelector('.turntable-card-artist'),
+      },
+      jumpBackIn: doc.getElementById('throwbacks'),
+      jumpBackInGrid: new AlbumGrid({ container: doc.getElementById('throwback-list'), onPick: pick, showYear: false }),
+      otherAlbums: doc.getElementById('other-albums'),
+      otherAlbumsGrid: new AlbumGrid({ container: doc.getElementById('other-albums-list'), onPick: pick }),
       welcome: doc.getElementById('welcome'),
       welcomeCloser: doc.querySelector('.welcome-dismiss'),
       storage: win.localStorage,
-      throwbackGrid: new AlbumGrid({ container: doc.getElementById('throwback-list'), onPick: pick, showYear: false }),
       greetings: config.greetings,
+      labels: { onTheTurntable: config.messages.onTheTurntable, lastOnTheTurntable: config.messages.lastOnTheTurntable },
+      onPick: pick,
     });
     this.panels = new PanelSwitcher({
       buttons: doc.querySelectorAll('.panel-button'),
@@ -226,7 +250,38 @@ class VinylApp {
     this.turntable.playAlbum(album);
     this.records.add(album);
     this.recents.show(this.records.recents());
-    this.home.show(this.records.throwbacks());
+    this.showShelf();
+    this.findOtherAlbums();
+  }
+
+  /**
+   * Show the home page's shelf: the album on the turntable (or the last one played) and "Jump
+   * back in". Cheap; runs whenever the turntable changes.
+   */
+  showShelf() {
+    const onTurntable = this.turntable.album();
+    const recents = this.records.recents();
+    this.home.show({
+      album: onTurntable || recents[0] || null,
+      onTurntable: Boolean(onTurntable),
+      jumpBackIn: this.records.jumpBackIn(this.config.jumpBackInAlbumCount),
+      hasHistory: recents.length > 0,
+    });
+  }
+
+  /**
+   * Find "Other albums" and show them. Runs when the recents change; the finder deals the row
+   * once per visit, then only swaps out, in place, the albums played from it.
+   *
+   * @returns {Promise<void>}
+   */
+  async findOtherAlbums() {
+    this.otherAlbumsRequest += 1;
+    const request = this.otherAlbumsRequest;
+    const albums = await this.otherAlbumsFinder.find();
+    if (request === this.otherAlbumsRequest) {
+      this.home.showOtherAlbums(albums);
+    }
   }
 
   /**

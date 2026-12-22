@@ -111,7 +111,7 @@ test('a failed save warns and keeps the lists in memory', (t) => {
   storage.failWrites = true;
   keeper.add(album('a'));
   assert.equal(ids(keeper.recents()), 'a');
-  assert.equal(warn.mock.callCount(), 2);
+  assert.equal(warn.mock.callCount(), 3);   // the recents, the throwbacks, the play counts
 });
 
 test('adding something that is not an album is ignored with a warning', (t) => {
@@ -129,4 +129,53 @@ test('bad list sizes fall back with a warning', (t) => {
   assert.equal(keeper.recents().length, 12);
   assert.equal(keeper.throwbacks().length, 2);
   assert.equal(warn.mock.callCount(), 2);
+});
+
+test('each play is counted, and the counts are saved', () => {
+  const { keeper, storage } = makeKeeper();
+  keeper.add(album('a'));
+  keeper.add(album('b'));
+  keeper.add(album('a'));
+  assert.equal(keeper.playsOf('a'.repeat(22)), 2);
+  assert.equal(keeper.playsOf('b'.repeat(22)), 1);
+  assert.equal(keeper.playsOf('z'.repeat(22)), 0);
+  const again = new RecordKeeper({ storage, recentCount: 3, throwbackCount: 2 });
+  assert.equal(again.playsOf('a'.repeat(22)), 2);
+});
+
+test('jump back in: the throwbacks, most played first, newest first on a tie', () => {
+  const { keeper } = makeKeeper({ recentCount: 1, throwbackCount: 5 });
+  ['a', 'b', 'b', 'c', 'd', 'e'].forEach((l) => keeper.add(album(l)));
+  // Recents: e. Throwbacks, newest first: d c b a. Plays: b 2, the rest 1.
+  assert.equal(ids(keeper.throwbacks()), 'dcba');
+  assert.equal(ids(keeper.jumpBackIn(10)), 'bdca');
+  assert.equal(ids(keeper.jumpBackIn(2)), 'bd');
+  assert.equal(ids(keeper.jumpBackIn(-1)), '');
+});
+
+test('unreadable or odd play counts are skipped', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const good = 'a'.repeat(22);
+  const odd = new FakeStorage({ playCounts: JSON.stringify({ [good]: 3, short: 2, ['b'.repeat(22)]: -1, ['c'.repeat(22)]: 1.5 }) });
+  assert.deepEqual([makeKeeper({ storage: odd }).keeper.playsOf(good)], [3]);
+  assert.equal(makeKeeper({ storage: odd }).keeper.playsOf('b'.repeat(22)), 0);
+  assert.equal(makeKeeper({ storage: new FakeStorage({ playCounts: '[1,2]' }) }).keeper.playsOf(good), 0);
+  assert.equal(makeKeeper({ storage: new FakeStorage({ playCounts: '{bad' }) }).keeper.playsOf(good), 0);
+  assert.equal(warn.mock.callCount(), 1);
+});
+
+test('update swaps in a newer copy of an album, in place, and saves it', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { keeper, storage } = makeKeeper();
+  ['a', 'b', 'c', 'd'].forEach((l) => keeper.add(album(l)));
+  const artist = 'x'.repeat(22);
+  keeper.update(album('c').withArtistId(artist));
+  keeper.update(album('a').withArtistId(artist));
+  assert.equal(ids(keeper.recents()), 'dcb');
+  assert.equal(keeper.recents()[1].artistId, artist);
+  assert.equal(keeper.throwbacks()[0].artistId, artist);
+  const again = new RecordKeeper({ storage, recentCount: 3, throwbackCount: 2 });
+  assert.equal(again.recents()[1].artistId, artist);
+  keeper.update({ id: 'c'.repeat(22) });
+  assert.equal(warn.mock.callCount(), 1);
 });

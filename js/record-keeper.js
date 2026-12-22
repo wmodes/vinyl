@@ -2,15 +2,16 @@
  * RecordKeeper: the albums a listener has played lately, kept between visits.
  *
  * Two lists, newest first: the recents, and the throwbacks (albums pushed off the end of the
- * recents). Playing an album moves it to the top of the recents. Both lists are saved in the
- * storage it is handed, under the keys the app has always used.
+ * recents). Playing an album moves it to the top of the recents and counts the play. "Jump back
+ * in" is the throwbacks, most played first. Everything is saved in the storage it is handed,
+ * under the keys the app has always used (and one new key for the play counts).
  *
  * Usable in the browser as a plain script (defines the global RecordKeeper) and in Node for
  * tests (module.exports). Needs the globals Album and ValueCheck.
  */
 class RecordKeeper {
   /** Storage keys, unchanged from earlier versions so existing lists still load. */
-  static KEYS = Object.freeze({ recents: 'recents', throwbacks: 'throwbacks' });
+  static KEYS = Object.freeze({ recents: 'recents', throwbacks: 'throwbacks', playCounts: 'playCounts' });
 
   /**
    * @param {object} options
@@ -29,6 +30,7 @@ class RecordKeeper {
     });
     this.recentList = this.load(RecordKeeper.KEYS.recents);
     this.throwbackList = this.load(RecordKeeper.KEYS.throwbacks);
+    this.playCounts = this.loadPlayCounts();
   }
 
   /** @returns {Album[]} The recents, newest first (a copy). */
@@ -39,6 +41,48 @@ class RecordKeeper {
   /** @returns {Album[]} The throwbacks, newest first (a copy). */
   throwbacks() {
     return this.throwbackList.slice();
+  }
+
+  /**
+   * "Jump back in": the throwbacks, most played first; equal counts keep newest first.
+   *
+   * @param {number} count How many to give.
+   * @returns {Album[]}
+   */
+  jumpBackIn(count) {
+    return this.throwbackList
+      .map((album, order) => ({ album, order, plays: this.playsOf(album.id) }))
+      .sort((a, b) => b.plays - a.plays || a.order - b.order)
+      .slice(0, Math.max(0, count))
+      .map((entry) => entry.album);
+  }
+
+  /**
+   * How many times an album has been played (counted since play counting began).
+   *
+   * @param {string} albumId
+   * @returns {number}
+   */
+  playsOf(albumId) {
+    return this.playCounts[albumId] || 0;
+  }
+
+  /**
+   * Replace a stored album with a newer copy of it (for example, with its artist ID filled in).
+   * Its place in the lists does not change.
+   *
+   * @param {Album} album
+   */
+  update(album) {
+    if (!(album instanceof Album)) {
+      console.warn('RecordKeeper update: not an album; ignored.');
+      return;
+    }
+    const swap = (list) => list.map((a) => (a.id === album.id ? album : a));
+    this.recentList = swap(this.recentList);
+    this.throwbackList = swap(this.throwbackList);
+    this.save(RecordKeeper.KEYS.recents, this.recentList);
+    this.save(RecordKeeper.KEYS.throwbacks, this.throwbackList);
   }
 
   /**
@@ -61,6 +105,40 @@ class RecordKeeper {
       .slice(0, this.throwbackCount);
     this.save(RecordKeeper.KEYS.recents, this.recentList);
     this.save(RecordKeeper.KEYS.throwbacks, this.throwbackList);
+    this.playCounts = { ...this.playCounts, [album.id]: this.playsOf(album.id) + 1 };
+    this.savePlayCounts();
+  }
+
+  /**
+   * Read the play counts; an unreadable store starts them at nothing.
+   *
+   * @returns {Object<string, number>} Album ID to count.
+   */
+  loadPlayCounts() {
+    try {
+      const raw = JSON.parse(this.storage.getItem(RecordKeeper.KEYS.playCounts));
+      const counts = {};
+      if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+        for (const [id, plays] of Object.entries(raw)) {
+          if (Album.ID_PATTERN.test(id) && Number.isInteger(plays) && plays > 0) {
+            counts[id] = plays;
+          }
+        }
+      }
+      return counts;
+    } catch (err) {
+      console.warn('RecordKeeper: the saved play counts were unreadable; starting them over.');
+      return {};
+    }
+  }
+
+  /** Save the play counts. */
+  savePlayCounts() {
+    try {
+      this.storage.setItem(RecordKeeper.KEYS.playCounts, JSON.stringify(this.playCounts));
+    } catch (err) {
+      console.warn('RecordKeeper: the play counts could not be saved.');
+    }
   }
 
   /**
