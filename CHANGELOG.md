@@ -16,6 +16,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the bottom rim. Everything is sized to fit the label's circle.
 - `graphics/turntable/`: the PNGs for it. Files the page doesn't use (earlier versions, the
   source photo) are in `graphics/turntable/sources/`. Photoshop files (`*.psd`) are kept out of git.
+- The experiment changes records: the arm goes home and the platter stops; the record is lifted
+  off and carried out to the left on the cues of the new unloading sound
+  (`audio/record-unload-cover.wav`); the next comes in from the left and is set down on the
+  loading sound's clack (`audio/record-uncover-load.wav`); then the arm cues. A line shows when
+  each stage finished, to find where to trim. "Take record off" leaves an empty platter.
+- The experiment's platter rim spins: the strobe dots travel at low speed, then streak into
+  rings, and settle where the picture has them when the platter stops. Under the strobe lamp
+  the 0% row (second from the bottom) stays frozen: five dots sharp, the three each side
+  streaking more each dot out.
 
 ## [v1.3] - 2026-12-22
 

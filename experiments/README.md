@@ -79,8 +79,15 @@ whether they fit and move convincingly before the Turntable view is built:
   effect yet.
 - With the needle down, the slider moves the needle within the side; otherwise it moves the arm.
   "arm to rest" lifts the arm, swings it home and lowers it onto the rest.
+- "change record" is pressing play on another album. The arm goes home and the platter stops;
+  the record is lifted off and carried out to the left on the unloading sound's cues
+  (`audio/record-unload-cover.wav`); the next sample album comes in from the left and is set
+  down on the loading sound's clack (`audio/record-uncover-load.wav`); then the arm cues as in
+  the demo. The line at the end of the controls shows when each stage finished, counted from
+  the click, and when the music would start. "take record off" leaves an empty platter, so
+  "change record" then shows the load alone.
 
 Serve the repo folder and open http://127.0.0.1:8000/experiments/turntable-layers.html. No
 sign-in needed. The needle sounds and their timings come from the app's `js/config.js`
-(`sounds.needleDrop`, `sounds.needleLift`); the positions, angles and arm timings are at the top
-of the page's style and script.
+(`sounds.needleDrop`, `sounds.needleLift`); the record-handling sounds' cues, the positions,
+angles and arm timings are at the top of the page's style and script.

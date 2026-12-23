@@ -14,6 +14,10 @@
               background: rgba(0,0,0,.6); padding: 8px 12px; border-radius: 8px; }
   .stage { position: absolute; left: 50%; top: 50%; width: 1624px; height: 1264px; transform-origin: 0 0; }
   .stage img, .stage .record, .stage canvas { position: absolute; }
+  /* The platter's rim, motion-blurred, over the deck picture; it fades in with the speed. */
+  #rimBlur { left: 0; top: 0; opacity: 0; pointer-events: none; }
+  /* The rim cut out of the deck picture, turning with the platter about the rim's middle. */
+  #rimTurning { left: 0; top: 0; transform-origin: 641.9px 629.4px; pointer-events: none; }
   /* Record: blank + label turn together around the spindle hole (552, 552). */
   .record { left: 86px; top: 73px; width: 1103px; height: 1103px; transform-origin: 552px 552px; }
   .record img, .record svg { position: absolute; left: 0; top: 0; }
@@ -35,6 +39,13 @@
   .arm { left: 1196px; top: 107px; transform-origin: 198px 190px;
          filter: drop-shadow(4px 6px 3px rgba(0,0,0,.35)); }
   .arm.lifted { filter: drop-shadow(16px 22px 10px rgba(0,0,0,.3)); }
+  /* The record and what rides on it (grooves, reflection) lift and travel together when records
+     are changed. Lifted, it comes toward the viewer, like the arm. Isolated so the grooves'
+     multiply blends the same whether or not it casts a shadow. */
+  .disc { position: absolute; left: 0; top: 0; width: 1624px; height: 1264px; transform-origin: 638px 625px;
+          isolation: isolate; filter: drop-shadow(0 0 0 rgba(0,0,0,0)); }
+  .disc.lifted { filter: drop-shadow(20px 28px 14px rgba(0,0,0,.45)); }
+  .disc.gone { visibility: hidden; }
 </style>
 </head>
 <body>
@@ -44,27 +55,34 @@
   <button id="rest">arm to rest</button>
   <label>album progress <input type="range" id="progress" min="0" max="100" value="0"></label>
   <button id="play">play 30 s demo</button>
+  <button id="change">change record</button>
+  <button id="takeOff">take record off</button>
   <span id="status"></span>
   <select id="preset"></select>
   <input type="text" id="titleInput" placeholder="album">
   <input type="text" id="artistInput" placeholder="artist">
   <input type="text" id="companyInput" placeholder="record company">
+  <span id="timing"></span>
 </div>
 <div class="stage" id="stage">
-  <img src="../graphics/turntable/turntable%20upscale.png" alt="">
-  <div class="record" id="record">
-    <img src="../graphics/turntable/album%20blank.png" alt="">
-    <img src="../graphics/turntable/album%20label%201.png" alt="">
-    <svg class="label-print" width="1103" height="1103" viewBox="0 0 1103 1103">
-      <defs><path id="rimPath" d=""/></defs>
-      <text class="label-imprint" id="labelImprint"></text>
-      <text class="label-catalog" id="labelCatalog"></text>
-      <text id="labelDetails"></text>
-      <text id="labelRim"><textPath href="#rimPath" startOffset="50%"></textPath></text>
-    </svg>
+  <img id="deck" src="../graphics/turntable/turntable%20upscale.png" alt="">
+  <canvas id="rimTurning" width="1624" height="1264"></canvas>
+  <canvas id="rimBlur" width="1624" height="1264"></canvas>
+  <div class="disc" id="disc">
+    <div class="record" id="record">
+      <img src="../graphics/turntable/album%20blank.png" alt="">
+      <img src="../graphics/turntable/album%20label%201.png" alt="">
+      <svg class="label-print" width="1103" height="1103" viewBox="0 0 1103 1103">
+        <defs><path id="rimPath" d=""/></defs>
+        <text class="label-imprint" id="labelImprint"></text>
+        <text class="label-catalog" id="labelCatalog"></text>
+        <text id="labelDetails"></text>
+        <text id="labelRim"><textPath href="#rimPath" startOffset="50%"></textPath></text>
+      </svg>
+    </div>
+    <img class="reflection" id="reflection" src="../graphics/turntable/album%20reflection.png" alt="">
+    <canvas class="grooves" id="grooves" width="1103" height="1103"></canvas>
   </div>
-  <img class="reflection" id="reflection" src="../graphics/turntable/album%20reflection.png" alt="">
-  <canvas class="grooves" id="grooves" width="1103" height="1103"></canvas>
   <img class="arm" id="arm" src="../graphics/turntable/tone%20arm%20upscale.png" alt="">
 </div>
 <!-- The app's real settings, for the needle sounds and their timings. -->
@@ -112,6 +130,21 @@
   // The needle sounds and their timings come from the app's own settings.
   const DROP = VINYL_CONFIG.sounds.needleDrop[0];   // the needle lands at DROP_LANDS_SECONDS
   const LIFT = VINYL_CONFIG.sounds.needleLift[0];   // the needle leaves at needleUpSeconds
+
+  // Changing records. The two handling sounds are recordings; the record moves on their cues.
+  // (In the app these will sit with the other sounds in js/config.js.)
+  const UNLOAD = { file: 'audio/record-unload-cover.wav', volumePercent: 100,
+                   recordLiftsSeconds: 0.2,     // the clack of the record coming off the platter
+                   recordGoneSeconds: 1.0 };    // out of sight; then it slides into its sleeve
+  const LOAD = { file: 'audio/record-uncover-load.wav', volumePercent: 100,
+                 recordAppearsSeconds: 0.45,    // out of the sleeve, coming into sight
+                 recordLandsSeconds: 1.0 };     // the clack of the record set on the platter
+  const DISC_LIFTED_SCALE = 1.03;               // how much nearer a lifted record looks
+  const DISC_LIFT_SECONDS = 0.15;               // the hand raising it off, or setting it down
+  const SPINDLE_AT_PX = [638, 625], RECORD_RADIUS_PX = 552;
+  const disc = document.getElementById('disc');
+  const timing = document.getElementById('timing');
+  let discX = 0, discLifted = false, recordOn = true;
 
   let spinning = false, speed = 0, angle = 0, lastTime = null;
   let armDeg = 0, armLifted = false;
@@ -356,6 +389,127 @@
   }
   drawGrooves();
 
+  // The platter's rim spinning. Two copies of the rim from the deck picture: one that turns with
+  // the platter, so the strobe dots travel at low speed; and over it one with each pixel averaged
+  // along its arc, the dots streaked into rings (its highlights stay where the light puts them),
+  // fading in as the platter speeds up. Under the strobe lamp the blurred copy keeps the 0% row
+  // (second from the bottom, the big dots) as the picture has it: at 33 1/3 the strobe freezes it.
+  const PLATTER_CENTER_PX = [641.9, 629.4];      // the rim's own middle, a few pixels off the spindle's
+  const RIM_RADII_PX = [536, 604];               // inner and outer edge of what is blurred
+  const RIM_BLUR_DEG = 8;                        // how far a dot streaks: the arc each pixel averages
+  const STROBE_ROW_RADII_PX = [570, 583];        // the 0% row
+  // The strobe lamp's light is centered here on the rim (degrees, y down). The dot under its
+  // middle and STROBE_FROZEN_DOTS each side of it are frozen; the next STROBE_STREAK_DOTS each
+  // side streak a little more each, out to the full streak, as the lamp's light falls off.
+  const STROBE_CENTER_DEG = 143;
+  const STROBE_FROZEN_DOTS = 2;
+  const STROBE_STREAK_DOTS = 3;
+  const STROBE_ROW_DOTS = 182;                   // dots round the 0% row, for their spacing
+  const FEATHER_PX = 2;                          // soft edges, so nothing shows a seam
+  // The dots start to streak at the first speed and are all streaks by the second (percent of
+  // full speed). Below the first they are seen travelling.
+  const DOTS_BLUR_SPEED_PERCENT = [8, 30];
+  const rimBlur = document.getElementById('rimBlur');
+  const rimTurning = document.getElementById('rimTurning');
+  // The turning rim's angle is the platter's less this. While the dots are all streaks it is
+  // reset so that, coasting to a stop, the turning rim comes to rest just as the picture has it.
+  let rimAngleOffset = 0;
+  function blurRim() {
+    const deck = document.getElementById('deck');
+    const [W, H] = [deck.naturalWidth, deck.naturalHeight];
+    const work = document.createElement('canvas');
+    work.width = W; work.height = H;
+    const g = work.getContext('2d');
+    g.drawImage(deck, 0, 0);
+    const src = g.getImageData(0, 0, W, H).data;
+    const [cx, cy] = PLATTER_CENTER_PX, [r0, r1] = RIM_RADII_PX;
+    // Resample the rim into rings (one row per pixel of radius, STEPS samples around)...
+    const STEPS = 4096, rows = Math.ceil(r1 - r0) + 3;
+    const polar = new Float32Array(rows * STEPS * 3);
+    const at = (x, y, c) => {   // bilinear
+      const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
+      const i = (yy, xx) => src[(yy * W + xx) * 4 + c];
+      return (i(y0, x0) * (1 - fx) + i(y0, x0 + 1) * fx) * (1 - fy) + (i(y0 + 1, x0) * (1 - fx) + i(y0 + 1, x0 + 1) * fx) * fy;
+    };
+    for (let row = 0; row < rows; row++) {
+      const r = r0 - 1 + row;
+      for (let k = 0; k < STEPS; k++) {
+        const a = 2 * Math.PI * k / STEPS, x = cx + r * Math.cos(a), y = cy + r * Math.sin(a);
+        for (let c = 0; c < 3; c++) polar[(row * STEPS + k) * 3 + c] = at(x, y, c);
+      }
+    }
+    // ...average each ring along its arc (a running sum, wrapping round)...
+    const span = Math.max(1, Math.round(STEPS * RIM_BLUR_DEG / 360)), half = Math.floor(span / 2);
+    const blurred = new Float32Array(polar.length);
+    for (let row = 0; row < rows; row++) {
+      for (let c = 0; c < 3; c++) {
+        const v = (k) => polar[(row * STEPS + ((k % STEPS) + STEPS) % STEPS) * 3 + c];
+        let sum = 0;
+        for (let k = -half; k < span - half; k++) sum += v(k);
+        for (let k = 0; k < STEPS; k++) {
+          blurred[(row * STEPS + k) * 3 + c] = sum / span;
+          sum += v(k + span - half) - v(k - half);
+        }
+      }
+    }
+    // The strobe-lit 0% row streaks by how far each dot is from the lamp's middle: none for the
+    // frozen dots, then a little more each dot out to the full streak.
+    const dotDeg = 360 / STROBE_ROW_DOTS;
+    const streakOf = (deg) => {   // 0 frozen, 1 the full streak
+      const dotsAway = Math.abs(deg - STROBE_CENTER_DEG) / dotDeg;
+      return Math.min(1, Math.max(0, (dotsAway - STROBE_FROZEN_DOTS - 0.5) / STROBE_STREAK_DOTS));
+    };
+    const streaked = blurred.slice();
+    const reachDeg = (STROBE_FROZEN_DOTS + STROBE_STREAK_DOTS + 1) * dotDeg + RIM_BLUR_DEG;
+    const [s0, s1] = STROBE_ROW_RADII_PX;
+    for (let row = 0; row < rows; row++) {
+      const r = r0 - 1 + row;
+      if (r < s0 - FEATHER_PX - 1 || r > s1 + FEATHER_PX + 1) continue;
+      for (let deg = STROBE_CENTER_DEG - reachDeg; deg <= STROBE_CENTER_DEG + reachDeg; deg += 360 / STEPS) {
+        const k = Math.round(deg / 360 * STEPS);
+        const width = Math.max(1, Math.round(streakOf(deg) * span)), from = k - Math.floor(width / 2);
+        for (let c = 0; c < 3; c++) {
+          let sum = 0;
+          for (let j = from; j < from + width; j++) sum += polar[(row * STEPS + ((j % STEPS) + STEPS) % STEPS) * 3 + c];
+          streaked[(row * STEPS + ((k % STEPS) + STEPS) % STEPS) * 3 + c] = sum / width;
+        }
+      }
+    }
+    // ...and draw it back, with soft edges.
+    const smooth = (e0, e1, x) => Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
+    const out = g.createImageData(W, H);
+    const cut = g.createImageData(W, H);
+    for (let y = Math.floor(cy - r1 - 1); y <= Math.ceil(cy + r1 + 1); y++) {
+      for (let x = Math.floor(cx - r1 - 1); x <= Math.ceil(cx + r1 + 1); x++) {
+        const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
+        if (r < r0 || r > r1) continue;
+        let deg = Math.atan2(dy, dx) * 180 / Math.PI;
+        if (deg < 0) deg += 360;
+        const kf = deg / 360 * STEPS, rf = r - (r0 - 1);
+        const k0 = Math.floor(kf), fk = kf - k0, ro = Math.floor(rf), fr = rf - ro;
+        const o = (y * W + x) * 4;
+        const inRow = Math.min(smooth(s0 - FEATHER_PX, s0, r), smooth(s1 + FEATHER_PX, s1, r));
+        const frozen = streakOf(deg) === 0;   // the frozen dots: the picture as it is
+        for (let c = 0; c < 3; c++) {
+          const sample = (arr) => {
+            const b = (rr, kk) => arr[(Math.min(rows - 1, rr) * STEPS + (kk % STEPS)) * 3 + c];
+            return (b(ro, k0) * (1 - fk) + b(ro, k0 + 1) * fk) * (1 - fr) + (b(ro + 1, k0) * (1 - fk) + b(ro + 1, k0 + 1) * fk) * fr;
+          };
+          const strobeLit = frozen ? src[o + c] : sample(streaked);
+          out.data[o + c] = inRow === 0 ? sample(blurred) : sample(blurred) * (1 - inRow) + strobeLit * inRow;
+        }
+        const edge = Math.min(smooth(r0, r0 + FEATHER_PX, r), smooth(r1, r1 - FEATHER_PX, r));
+        out.data[o + 3] = Math.round(255 * edge);
+        for (let c = 0; c < 3; c++) cut.data[o + c] = src[o + c];
+        cut.data[o + 3] = Math.round(255 * edge);
+      }
+    }
+    rimBlur.getContext('2d').putImageData(out, 0, 0);
+    rimTurning.getContext('2d').putImageData(cut, 0, 0);
+  }
+  const deckImage = document.getElementById('deck');
+  if (deckImage.complete) blurRim(); else deckImage.addEventListener('load', blurRim, { once: true });
+
   // The platter speeds up and slows down at a steady rate, like a motor and then friction.
   // The reflection's wiggle and frames follow the record's angle, so they slow and stop with it.
   function frame(time) {
@@ -367,6 +521,15 @@
     angle = (angle + speed * seconds) % 360;
     record.style.transform = `rotate(${angle}deg)`;
     grooves.style.transform = `rotate(${angle}deg)`;
+    const [blurFrom, blurAll] = DOTS_BLUR_SPEED_PERCENT;
+    const blur = Math.min(1, Math.max(0, (100 * speed / FULL_SPEED_DEG_PER_SECOND - blurFrom) / (blurAll - blurFrom)));
+    if (blur === 1) {
+      // Where the platter will stop if it coasts from here: speed squared over twice the slowing.
+      const slowing = FULL_SPEED_DEG_PER_SECOND / SPIN_DOWN_SECONDS;
+      rimAngleOffset = angle + speed * speed / (2 * slowing);
+    }
+    rimBlur.style.opacity = blur;
+    rimTurning.style.transform = `rotate(${angle - rimAngleOffset}deg)`;
     const wiggle = WIGGLE_DEG * Math.sin(angle * WIGGLES_PER_TURN * Math.PI / 180);
     const step = Math.floor(angle / REFLECTION_FRAME_EVERY_DEG) % REFLECTION_SQUEEZE_PX.length;
     const squeeze = 1 - REFLECTION_SQUEEZE_PX[step] / REFLECTION_SIZE_PX;
@@ -512,6 +675,115 @@
     sideActive = true; needleOnRecord = true;
   }
 
+  // Moves the record sideways and/or lifts or sets it down, over the given time.
+  function setDisc({ x = discX, lifted = discLifted, seconds, easing = 'ease-in-out' }) {
+    discX = x; discLifted = lifted;
+    disc.style.transition = `transform ${seconds}s ${easing}, filter ${seconds}s ${easing}`;
+    disc.style.transform = `translateX(${x}px) scale(${lifted ? DISC_LIFTED_SCALE : 1})`;
+    disc.classList.toggle('lifted', lifted);
+  }
+  // How far left the record must go to be out of the window, in stage pixels.
+  function offLeftPx() {
+    const scale = Math.min(innerWidth / 1624, innerHeight / 1264);
+    const windowLeftOfStagePx = innerWidth / 2 / scale - 812;
+    return -(SPINDLE_AT_PX[0] + RECORD_RADIUS_PX * DISC_LIFTED_SCALE + windowLeftOfStagePx + 40);
+  }
+  const ended = (audio) => new Promise((done) => audio.addEventListener('ended', done, { once: true }));
+  async function startSound(variant) {
+    const audio = sound(variant);
+    const done = ended(audio);
+    const played = await audio.play().then(() => true, () => false);
+    // A sound that can't play never ends; the record carries on by the clock instead.
+    return { startedAt: performance.now(), done: played ? done : Promise.resolve() };
+  }
+
+  // Gets the arm off the record and home. It settles onto the rest while the records change.
+  async function armHome(live) {
+    const deg = drawnArmDeg();
+    if (Math.abs(deg) < 0.1 && !armLifted) return;
+    needleOnRecord = false; sideActive = false; sideEnding = false;
+    stopSound();
+    if (!armLifted) {
+      setArm({ deg, lifted: true, seconds: LIFT_SECONDS });
+      await pause(LIFT_SECONDS);
+      if (!live()) return;
+    }
+    setArm({ deg: 0, seconds: SWING_SECONDS });
+    await pause(SWING_SECONDS);
+    if (!live()) return;
+    setArm({ lifted: false, seconds: LOWER_SECONDS, easing: 'ease-out' });
+  }
+  // The platter stops; the record is lifted off, carried out to the left, and put in its sleeve.
+  async function unloadRecord(live) {
+    setMotor(false);
+    await pause(speed / (FULL_SPEED_DEG_PER_SECOND / SPIN_DOWN_SECONDS));  // whatever spin-down is left
+    if (!live()) return;
+    const { startedAt, done } = await startSound(UNLOAD);
+    await untilSecond(startedAt, UNLOAD.recordLiftsSeconds);
+    if (!live()) return;
+    setDisc({ lifted: true, seconds: DISC_LIFT_SECONDS, easing: 'ease-out' });
+    await pause(DISC_LIFT_SECONDS);
+    if (!live()) return;
+    setDisc({ x: offLeftPx(), seconds: Math.max(0.1, UNLOAD.recordGoneSeconds - UNLOAD.recordLiftsSeconds - DISC_LIFT_SECONDS),
+              easing: 'ease-in' });
+    await done;
+    if (!live()) return;
+    disc.classList.add('gone');
+    recordOn = false;
+  }
+  // The next record comes out of its sleeve, in from the left, and is set on the platter.
+  async function loadRecord(live, presetIndex) {
+    preset.value = presetIndex;
+    usePreset(presetIndex);
+    setDisc({ x: offLeftPx(), lifted: true, seconds: 0 });
+    disc.classList.remove('gone');
+    const { startedAt } = await startSound(LOAD);
+    await untilSecond(startedAt, LOAD.recordAppearsSeconds);
+    if (!live()) return;
+    setDisc({ x: 0, seconds: Math.max(0.1, LOAD.recordLandsSeconds - LOAD.recordAppearsSeconds - DISC_LIFT_SECONDS),
+              easing: 'ease-out' });
+    await untilSecond(startedAt, LOAD.recordLandsSeconds - DISC_LIFT_SECONDS);
+    if (!live()) return;
+    setDisc({ lifted: false, seconds: DISC_LIFT_SECONDS, easing: 'ease-in' });
+    await untilSecond(startedAt, LOAD.recordLandsSeconds);
+    if (!live()) return;
+    recordOn = true;
+  }
+  // Pressing play on another album: arm home, old record off, new record on, then the usual cue.
+  // The timing line shows when each stage finished, counted from the click.
+  async function changeRecord() {
+    const mine = ++run;
+    const live = () => mine === run;
+    const clickedAt = performance.now(), marks = [];
+    const mark = (what, seconds = (performance.now() - clickedAt) / 1000) => {
+      marks.push(`${what} ${seconds.toFixed(1)}`);
+      timing.textContent = marks.join(' · ') + ' s';
+    };
+    timing.textContent = '';
+    await armHome(live);
+    if (!live()) return;
+    mark('arm home');
+    if (recordOn) {
+      await unloadRecord(live);
+      if (!live()) return;
+      mark('record off');
+    }
+    await loadRecord(live, (+preset.value + 1) % LABEL_PRESETS.length);
+    if (!live()) return;
+    mark('record on');
+    await playSide();
+    if (!(sideActive && needleOnRecord)) return;
+    mark('needle down');
+    mark('music', (performance.now() - clickedAt) / 1000 + DROP.musicStartsSeconds - DROP_LANDS_SECONDS);
+  }
+  async function takeRecordOff() {
+    const mine = ++run;
+    const live = () => mine === run;
+    timing.textContent = '';
+    await armHome(live);
+    if (live() && recordOn) await unloadRecord(live);
+  }
+
   addEventListener('resize', fit); fit();
   motorButton.onclick = () => setMotor(!spinning);
   liftButton.onclick = () => (armLifted ? lowerHere() : liftHere());
@@ -526,7 +798,9 @@
     run++;
     setArm({ deg: grooveDeg(+progress.value), seconds: 0.3 });
   };
-  document.getElementById('play').onclick = playSide;
+  document.getElementById('play').onclick = () => recordOn && playSide();
+  document.getElementById('change').onclick = changeRecord;
+  document.getElementById('takeOff').onclick = takeRecordOff;
 </script>
 </body>
 </html>
