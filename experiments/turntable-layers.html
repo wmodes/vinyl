@@ -10,13 +10,21 @@
 
 <style>
   body { margin: 0; background: #121212; color: #fff; font: 14px system-ui, sans-serif; overflow: hidden; }
-  .controls { position: fixed; top: 12px; left: 12px; z-index: 2; display: flex; gap: 16px; align-items: center;
+  .controls { position: fixed; top: 12px; left: 12px; right: 12px; z-index: 2; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center;
               background: rgba(0,0,0,.6); padding: 8px 12px; border-radius: 8px; }
   .stage { position: absolute; left: 50%; top: 50%; width: 1624px; height: 1264px; transform-origin: 0 0; }
   .stage img, .stage .record, .stage canvas { position: absolute; }
   /* Record: blank + label turn together around the spindle hole (552, 552). */
   .record { left: 86px; top: 73px; width: 1103px; height: 1103px; transform-origin: 552px 552px; }
-  .record img { left: 0; top: 0; }
+  .record img, .record svg { position: absolute; left: 0; top: 0; }
+  /* Printing on the label, as most pressings do it: the record company's name big in the top
+     half; title, artist and this side's songs crammed small in the bottom half; the copyright
+     line curved along the bottom rim. Colors are the label's own two inks. */
+  .label-print text { font-family: "Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif;
+                      text-anchor: middle; fill: rgb(93, 82, 66); }
+  .label-imprint { fill: rgb(248, 225, 188) !important; font-weight: 800; font-style: italic; }
+  .label-catalog { font-weight: 600; }
+  .controls input[type=text] { width: 16em; }
   /* Groove texture: fine rings that turn with the record and darken whatever light falls on
      them. Multiplied, they vanish on black vinyl and show only in the reflection. */
   .grooves { left: 86px; top: 73px; transform-origin: 552px 552px; mix-blend-mode: multiply; pointer-events: none; }
@@ -37,12 +45,23 @@
   <label>album progress <input type="range" id="progress" min="0" max="100" value="0"></label>
   <button id="play">play 30 s demo</button>
   <span id="status"></span>
+  <select id="preset"></select>
+  <input type="text" id="titleInput" placeholder="album">
+  <input type="text" id="artistInput" placeholder="artist">
+  <input type="text" id="companyInput" placeholder="record company">
 </div>
 <div class="stage" id="stage">
   <img src="../graphics/turntable/turntable%20upscale.png" alt="">
   <div class="record" id="record">
     <img src="../graphics/turntable/album%20blank.png" alt="">
     <img src="../graphics/turntable/album%20label%201.png" alt="">
+    <svg class="label-print" width="1103" height="1103" viewBox="0 0 1103 1103">
+      <defs><path id="rimPath" d=""/></defs>
+      <text class="label-imprint" id="labelImprint"></text>
+      <text class="label-catalog" id="labelCatalog"></text>
+      <text id="labelDetails"></text>
+      <text id="labelRim"><textPath href="#rimPath" startOffset="50%"></textPath></text>
+    </svg>
   </div>
   <img class="reflection" id="reflection" src="../graphics/turntable/album%20reflection.png" alt="">
   <canvas class="grooves" id="grooves" width="1103" height="1103"></canvas>
@@ -101,6 +120,220 @@
   // record's speed, so lifting the needle pauses it and lowering resumes it.
   let sideActive = false, sidePosition = 0, needleOnRecord = false, sideEnding = false;
   let nowPlaying = null;  // the needle sound playing, stopped when the needle lifts
+
+  //
+  // Label printing, as most pressings do it: the record company big in the top half; title,
+  // artist and this side's songs crammed small in the bottom half; the copyright on the rim.
+  //
+  const LABEL_CENTER = 552;                      // the spindle hole, in record pixels
+  const LABEL_PRINT_RADIUS_PX = 138;             // text stays inside the label's inner ring
+  const LABEL_LINE_HEIGHT = 1.12;                // line spacing, in font sizes
+  const LABEL_CAP_HEIGHT = 0.72;                 // capital height, in font sizes
+  // Zones are [top, bottom] in pixels from the center; each block is centered in its zone.
+  // The record company fills the dark top half, above the STEREO / A band.
+  const IMPRINT_ZONE_PX = [-134, -56], IMPRINT_SIZE_PX = [40, 14];  // sizes: [largest, smallest]
+  // The fine print fills the light bottom half, below the RPM box. Its sizes all scale together
+  // from these, down to DETAILS_SMALLEST_SCALE, then lines are condensed.
+  const DETAILS_ZONE_PX = [46, 140];
+  const DETAILS_SIZE_PX = { title: 13, artist: 11, track: 8.5 };
+  const DETAILS_SMALLEST_SCALE = 0.55;
+  const TRACK_COLUMN_GAP_PX = 8;                 // between two columns of songs
+  // The catalog number sits left of the hole, under the STEREO box.
+  const CATALOG_AT_PX = [-72, 30], CATALOG_SIZE_PX = 9;
+  // The copyright line runs along the bottom rim, between the inner ring and the thick outer ring.
+  const RIM_BASELINE_RADIUS_PX = 161, RIM_SIZE_PX = [9, 6];
+  const RIM_ARC_DEG = 200;                       // how much of the circle it may use
+  const RIM_LETTER_SPACING_PX = 1.2;
+  // Sample albums. Times are approximate; the app will have Spotify's. `id` seeds the made-up
+  // catalog number (Blue's is its real Spotify ID).
+  const LABEL_PRESETS = [
+    { id: '1vz94WpXDVYIEGja8cjFNa', title: 'Blue', artist: 'Joni Mitchell', company: 'Reprise Records', year: 1971,
+      tracks: [['All I Want', 214], ['My Old Man', 214], ['Little Green', 207], ['Carey', 182], ['Blue', 183],
+               ['California', 231], ['This Flight Tonight', 172], ['River', 244], ['A Case of You', 260],
+               ['The Last Time I Saw Richard', 255]] },
+    { id: 'rain-dogs', title: 'Rain Dogs', artist: 'Tom Waits', company: 'Island Records', year: 1985,
+      tracks: [['Singapore', 167], ['Clap Hands', 227], ['Cemetery Polka', 112], ['Jockey Full of Bourbon', 165],
+               ["Tango Till They're Sore", 169], ['Big Black Mariah', 164], ['Diamonds & Gold', 152],
+               ['Hang Down Your Head', 152], ['Time', 235], ['Rain Dogs', 176], ['Midtown', 61],
+               ['9th & Hennepin', 118], ['Gun Street Girl', 277], ['Union Square', 144], ['Blind Love', 258],
+               ['Walking Spanish', 185], ['Downtown Train', 233], ['Bride of Rain Dog', 67],
+               ['Anywhere I Lay My Head', 168]] },
+    { id: 'freewheelin', title: "The Freewheelin' Bob Dylan", artist: 'Bob Dylan', company: 'Columbia', year: 1963,
+      tracks: [["Blowin' in the Wind", 168], ['Girl from the North Country', 202], ['Masters of War', 274],
+               ['Down the Highway', 207], ["Bob Dylan's Blues", 143], ["A Hard Rain's A-Gonna Fall", 415],
+               ["Don't Think Twice, It's All Right", 220], ["Bob Dylan's Dream", 303], ['Oxford Town', 110],
+               ['Talkin\' World War III Blues', 388], ['Corrina, Corrina', 164],
+               ['Honey, Just Allow Me One More Chance', 121], ['I Shall Be Free', 289]] },
+    { id: 'winter-in-america', title: 'Winter in America', artist: 'Gil Scott-Heron, Brian Jackson',
+      company: 'Strata-East Records', year: 1974,
+      tracks: [['Peace Go With You, Brother', 371], ['Rivers of My Fathers', 498], ['A Very Precious Time', 270],
+               ['Back Home', 184], ['The Bottle', 314], ['Song for Bobby Smith', 289], ['Your Daddy Loves You', 211],
+               ['H2Ogate Blues', 488], ['Fell Together', 247]] },
+  ];
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  const labelImprint = document.getElementById('labelImprint');
+  const labelCatalog = document.getElementById('labelCatalog');
+  const labelDetails = document.getElementById('labelDetails');
+  const labelRim = document.getElementById('labelRim');
+  const rimPath = document.getElementById('rimPath');
+
+  // Splits words into n lines of about equal length.
+  function splitLines(text, n) {
+    const words = text.split(/\s+/).filter(Boolean);
+    if (n === 1 || words.length < 2) return [words.join(' ')];
+    let best = null;
+    for (let i = 1; i < words.length; i++) {
+      const lines = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
+      const longest = Math.max(...lines.map((l) => l.length));
+      if (!best || longest < best.longest) best = { lines, longest };
+    }
+    return best.lines;
+  }
+  // How wide a line may be at a given distance from the center, inside the print circle.
+  function widthAt(distance) {
+    const r = LABEL_PRINT_RADIUS_PX;
+    return Math.abs(distance) >= r ? 0 : 2 * Math.sqrt(r * r - distance * distance);
+  }
+  // Lays out rows (each { parts: [text, ...], size, weight }) centered up and down in a zone,
+  // and gives each row the width the circle allows at its height.
+  function layoutRows(rows, [zoneTop, zoneBottom]) {
+    const heights = rows.map((row, i) => (i === 0 ? LABEL_CAP_HEIGHT : LABEL_LINE_HEIGHT) * row.size);
+    const height = heights.reduce((a, b) => a + b, 0);
+    let baseline = Math.max(zoneTop, (zoneTop + zoneBottom - height) / 2);
+    return rows.map((row, i) => {
+      baseline += heights[i];
+      const far = Math.max(Math.abs(baseline - LABEL_CAP_HEIGHT * row.size), Math.abs(baseline));
+      return { ...row, baseline, room: baseline > zoneBottom ? 0 : widthAt(far) };
+    });
+  }
+  // Draws laid-out rows into a text element. A row with two parts is two columns. With
+  // `condense`, a part too wide for its room is squeezed to fit. Returns whether all fit.
+  function drawRows(el, rows, condense) {
+    el.replaceChildren();
+    let fits = true;
+    for (const row of rows) {
+      const columns = row.parts.length;
+      const room = columns === 1 ? row.room : (row.room - TRACK_COLUMN_GAP_PX) / 2;
+      row.parts.forEach((part, i) => {
+        if (!part) return;
+        const span = document.createElementNS(SVG_NS, 'tspan');
+        const x = columns === 1 ? LABEL_CENTER : LABEL_CENTER + (i === 0 ? -1 : 1) * (room + TRACK_COLUMN_GAP_PX) / 2;
+        span.setAttribute('x', x);
+        span.setAttribute('y', LABEL_CENTER + row.baseline);
+        span.setAttribute('font-size', row.size);
+        span.setAttribute('font-weight', row.weight);
+        span.textContent = part;
+        el.appendChild(span);
+        if (span.getComputedTextLength() > room) {
+          fits = false;
+          if (condense) { span.setAttribute('textLength', room); span.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
+        }
+      });
+    }
+    return fits;
+  }
+  // The record company in the top half: the largest size that fits, on one or two lines.
+  function setImprint(company) {
+    const upper = company.trim().toUpperCase();
+    labelImprint.replaceChildren();
+    if (!upper) return;
+    let last = null;
+    for (let size = IMPRINT_SIZE_PX[0]; size >= IMPRINT_SIZE_PX[1]; size--) {
+      for (const n of [1, 2]) {
+        last = layoutRows(splitLines(upper, n).map((line) => ({ parts: [line], size, weight: 800 })), IMPRINT_ZONE_PX);
+        if (drawRows(labelImprint, last, false)) return;
+      }
+    }
+    drawRows(labelImprint, last, true);
+  }
+  // Side A: the songs whose middle falls in the first half of the album's running time.
+  function sideA(tracks) {
+    const total = tracks.reduce((sum, [, seconds]) => sum + seconds, 0);
+    let start = 0;
+    return tracks.filter(([, seconds]) => {
+      const middle = start + seconds / 2;
+      start += seconds;
+      return middle < total / 2;
+    });
+  }
+  const clockTime = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.round(seconds % 60)).padStart(2, '0')}`;
+  // The fine print in the bottom half: title, artist, then the side's songs, all scaled down
+  // together until they fit; songs go to two columns when one won't do.
+  function setDetails(title, artist, tracks) {
+    const songs = sideA(tracks).map(([name, seconds], i) => `${i + 1}. ${name} (${clockTime(seconds)})`);
+    const build = (scale, columns) => {
+      const rows = [];
+      if (title.trim()) rows.push({ parts: [title.trim().toUpperCase()], size: DETAILS_SIZE_PX.title * scale, weight: 800 });
+      if (artist.trim()) rows.push({ parts: [artist.trim().toUpperCase()], size: DETAILS_SIZE_PX.artist * scale, weight: 700 });
+      const perColumn = Math.ceil(songs.length / columns);
+      for (let i = 0; i < perColumn; i++) {
+        const parts = columns === 1 ? [songs[i]] : [songs[i], songs[i + perColumn] || ''];
+        rows.push({ parts, size: DETAILS_SIZE_PX.track * scale, weight: 500 });
+      }
+      return layoutRows(rows, DETAILS_ZONE_PX);
+    };
+    let last = null;
+    for (let scale = 1; scale >= DETAILS_SMALLEST_SCALE; scale -= 0.05) {
+      for (const columns of [1, 2]) {
+        last = build(scale, columns);
+        if (drawRows(labelDetails, last, false)) return;
+      }
+    }
+    drawRows(labelDetails, last, true);
+  }
+  // A made-up catalog number: the company's initials and four digits from the album's ID, so
+  // an album always gets the same one.
+  function catalogNumber(id, company) {
+    const initials = company.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('').slice(0, 3) || 'LP';
+    let hash = 2166136261;
+    for (const ch of id) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+    return `${initials} ${1000 + (hash % 9000)}`;
+  }
+  // The copyright line, curved along the bottom rim, upright to the reader.
+  function setRim(text) {
+    const r = RIM_BASELINE_RADIUS_PX, half = RIM_ARC_DEG / 2;
+    const at = (deg) => [LABEL_CENTER + r * Math.cos(deg * Math.PI / 180),
+                         LABEL_CENTER + r * Math.sin(deg * Math.PI / 180)];
+    const [x1, y1] = at(90 + half), [x2, y2] = at(90 - half);
+    rimPath.setAttribute('d', `M ${x1} ${y1} A ${r} ${r} 0 ${RIM_ARC_DEG > 180 ? 1 : 0} 0 ${x2} ${y2}`);
+    const span = labelRim.firstElementChild;
+    span.textContent = text;
+    span.removeAttribute('textLength');
+    labelRim.setAttribute('letter-spacing', RIM_LETTER_SPACING_PX);
+    const room = r * RIM_ARC_DEG * Math.PI / 180;
+    for (let size = RIM_SIZE_PX[0]; size >= RIM_SIZE_PX[1]; size--) {
+      labelRim.setAttribute('font-size', size);
+      if (labelRim.getComputedTextLength() <= room) return;
+    }
+    span.setAttribute('textLength', room);
+    span.setAttribute('lengthAdjust', 'spacingAndGlyphs');
+  }
+  function printLabel({ id, title, artist, company, year, tracks }) {
+    setImprint(company);
+    setDetails(title, artist, tracks);
+    labelCatalog.setAttribute('x', LABEL_CENTER + CATALOG_AT_PX[0]);
+    labelCatalog.setAttribute('y', LABEL_CENTER + CATALOG_AT_PX[1]);
+    labelCatalog.setAttribute('font-size', CATALOG_SIZE_PX);
+    labelCatalog.textContent = catalogNumber(id, company);
+    setRim(`℗ ${year} ${company.trim()}`.toUpperCase());
+  }
+  const titleInput = document.getElementById('titleInput');
+  const artistInput = document.getElementById('artistInput');
+  const companyInput = document.getElementById('companyInput');
+  const preset = document.getElementById('preset');
+  let chosen = LABEL_PRESETS[0];
+  LABEL_PRESETS.forEach((p, i) => preset.add(new Option(`${p.title} — ${p.artist}`, i)));
+  function usePreset(i) {
+    chosen = LABEL_PRESETS[i];
+    ({ title: titleInput.value, artist: artistInput.value, company: companyInput.value } = chosen);
+    printFromInputs();
+  }
+  function printFromInputs() {
+    printLabel({ ...chosen, title: titleInput.value, artist: artistInput.value, company: companyInput.value });
+  }
+  preset.onchange = () => usePreset(+preset.value);
+  for (const input of [titleInput, artistInput, companyInput]) input.oninput = printFromInputs;
+  document.fonts.ready.then(() => usePreset(0));
 
   // Draws the groove texture once: white (no change) with darker arcs, centered on the spindle.
   function drawGrooves() {

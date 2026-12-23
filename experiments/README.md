@@ -55,6 +55,16 @@ whether they fit and move convincingly before the Turntable view is built:
   that darken the light by a random amount. Multiplied over the record, it vanishes on the black
   vinyl and shows only where the reflection is, so the highlight stays still while the grooves
   run through it. It is drawn once, at random, when the page loads.
+- The label is printed the way most pressings are: the record company big in the dark top
+  half; the title, artist and side A's songs crammed small in the light bottom half; a catalog
+  number left of the hole; the copyright line ("℗ 1971 REPRISE RECORDS") curved along the
+  bottom rim, upright to the reader. Side A is the songs whose middle falls in the first half
+  of the album's running time. The catalog number is made up: the company's initials and four
+  digits from the album's ID, so an album always gets the same one. Everything shrinks to fit,
+  songs go to two columns when that fits better, and lines are condensed as a last resort.
+  Pick a sample album, or change the title, artist or record company in the boxes at the top.
+  Spotify gives the record company as the album's `label` and the copyright as `copyrights`
+  (on full album objects).
 - The tone arm turns on its hinge: 0° at rest, about 20° at the first groove, about 43° at the
   last. A lifted arm looks a little larger, with its shadow further away.
 - "play 30 s demo" plays a side as the app will: the motor starts; the arm lifts, swings over

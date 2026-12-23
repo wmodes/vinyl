@@ -10,6 +10,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   coasts down; the reflection shimmers and a groove texture turns through it; the arm cues,
   sets down with the needle-drop sound, tracks the side, and lifts with the needle-lift sound.
   Lift and lower pause and resume the side where the needle is. See `experiments/README.md`.
+- The experiment prints the record's label the way most pressings do: the record company big
+  in the top half; title, artist and side A's songs crammed small below; a made-up catalog
+  number (company initials and four digits from the album's ID); the copyright curved along
+  the bottom rim. Everything is sized to fit the label's circle.
 - `graphics/turntable/`: the PNGs for it. Files the page doesn't use (earlier versions, the
   source photo) are in `graphics/turntable/sources/`. Photoshop files (`*.psd`) are kept out of git.
 
