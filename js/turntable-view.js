@@ -7,7 +7,11 @@
  * the platter turns while the album is under way (PlatterMotor). The platter's rim turns with
  * it, its strobe dots streaking into rings as it comes up to speed (PlatterRim). The light's
  * reflection stays still while the record turns under it, shimmering a little, broken up by the
- * grooves (GrooveTexture). The tone arm sits on its rest.
+ * grooves (GrooveTexture). The tone arm (ToneArm) follows the album: cued over the first groove
+ * while the album is set up, set down when the music starts, crossing the record at the album's
+ * pace, lifted where it is for a pause and set down again to resume, and swung home at the end.
+ * The album's pace comes from the player's reports (Turntable.albumTime), counted on between
+ * them by the clock.
  *
  * The whole deck is drawn at the pictures' own size and scaled to fit the panel. While the
  * panel is hidden the platter keeps turning but nothing is drawn, and a label waits to be
@@ -22,23 +26,26 @@ class TurntableView {
    * @param {HTMLElement} options.container Where the deck goes; the deck fits inside it.
    * @param {object} options.art The pictures and where they sit: deckImage, recordImage,
    *   reflectionImage, armImage, recordAtPx, reflectionAtPx, armHingeAtPx, armHingeInImagePx,
-   *   labelDiameterPx (see js/config.js).
+   *   armLiftedGrowPercent, labelDiameterPx (see js/config.js).
    * @param {object} options.shimmer The reflection's shimmer: squeezePx, axisDeg, stepEveryDeg.
    * @param {object} options.grooves For GrooveTexture: radiiPx, spacingPx, darkestPercent, arcDeg.
    * @param {PlatterMotor} options.motor
    * @param {PlatterRim} options.rim The platter's rim, made from the deck picture.
+   * @param {ToneArm} options.arm
    * @param {LabelStock} options.labelStock The blank labels; picks the album's.
    * @param {LabelPrinter} options.labelPrinter
    * @param {Turntable} options.turntable Whose album and status it shows.
+   * @param {SpotifyPlaybackDevice} options.device Whose reports say how far the album has got.
    * @param {Function} options.readLabel Called with an Album; resolves to its LabelCopy.
    * @param {Function} options.makeCopy Called with an Album; its LabelCopy from what the album
    *   itself knows, printed until readLabel answers.
    * @param {Promise} options.fontsReady Resolves when the page's typefaces have loaded.
    * @param {Function} [options.requestFrame] requestAnimationFrame, injectable.
+   * @param {Function} [options.now] The clock, in milliseconds (performance.now), injectable.
    */
   constructor({
-    container, art, shimmer, grooves, motor, rim, labelStock, labelPrinter, turntable, readLabel, makeCopy, fontsReady,
-    requestFrame = (fn) => requestAnimationFrame(fn),
+    container, art, shimmer, grooves, motor, rim, arm, labelStock, labelPrinter, turntable, device, readLabel, makeCopy,
+    fontsReady, requestFrame = (fn) => requestAnimationFrame(fn), now = () => performance.now(),
   }) {
     this.container = container;
     this.art = art;
@@ -46,12 +53,16 @@ class TurntableView {
     this.grooves = grooves;
     this.motor = motor;
     this.rim = rim;
+    this.arm = arm;
     this.labelStock = labelStock;
     this.labelPrinter = labelPrinter;
     this.turntable = turntable;
     this.readLabel = readLabel;
     this.makeCopy = makeCopy;
     this.requestFrame = requestFrame;
+    this.now = now;
+    this.status = null;         // the turntable's status, as last shown
+    this.heard = null;          // the player's last report on the album: {elapsedSeconds, totalSeconds, at, running}
     this.albumId = undefined;   // the album whose record is on the platter (null: none; unset until first shown)
     this.copyToPrint = null;    // a label's copy waiting for the panel to show
     this.labelToPrint = null;   // and the label it is printed on
@@ -60,6 +71,7 @@ class TurntableView {
     this.build();
     fontsReady.then(() => { this.fontsLoaded = true; });
     turntable.onChange((status, album) => this.showStatus(status, album));
+    device.onStateChange((state) => this.hearPlayer(state));
     this.showStatus(turntable.status(), turntable.album());
     this.requestFrame((time) => this.frame(time));
   }
@@ -97,7 +109,7 @@ class TurntableView {
     this.labelSvg.setAttribute('class', 'tv-label-print');
     this.reflection = picture(A.reflectionImage, 'tv-reflection', this.disc);
     this.grooveCanvas = make('canvas', 'tv-grooves', this.disc);
-    this.arm = picture(A.armImage, 'tv-arm', this.stage);
+    this.armImage = picture(A.armImage, 'tv-arm', this.stage);
 
     this.record.style.left = `${A.recordAtPx[0]}px`;
     this.record.style.top = `${A.recordAtPx[1]}px`;
@@ -105,9 +117,9 @@ class TurntableView {
     this.grooveCanvas.style.top = `${A.recordAtPx[1]}px`;
     this.reflection.style.left = `${A.reflectionAtPx[0]}px`;
     this.reflection.style.top = `${A.reflectionAtPx[1]}px`;
-    this.arm.style.left = `${A.armHingeAtPx[0] - A.armHingeInImagePx[0]}px`;
-    this.arm.style.top = `${A.armHingeAtPx[1] - A.armHingeInImagePx[1]}px`;
-    this.arm.style.transformOrigin = `${A.armHingeInImagePx[0]}px ${A.armHingeInImagePx[1]}px`;
+    this.armImage.style.left = `${A.armHingeAtPx[0] - A.armHingeInImagePx[0]}px`;
+    this.armImage.style.top = `${A.armHingeAtPx[1] - A.armHingeInImagePx[1]}px`;
+    this.armImage.style.transformOrigin = `${A.armHingeInImagePx[0]}px ${A.armHingeInImagePx[1]}px`;
 
     const whenLoaded = (img, fn) => (img.complete && img.naturalWidth ? fn() : img.addEventListener('load', fn, { once: true }));
     whenLoaded(this.deck, () => {
@@ -194,6 +206,8 @@ class TurntableView {
       this.motor.switchOff();
     }
     const id = album ? album.id : null;
+    this.moveArm(this.status, status, id !== this.albumId);
+    this.status = status;
     if (id === this.albumId) {
       return;
     }
@@ -203,6 +217,57 @@ class TurntableView {
       this.useCopy(this.makeCopy(album));
       this.readLabelFor(album);
     }
+  }
+
+  /**
+   * Give the arm its order for a change of status: cue it while an album is set up, set it down
+   * when the music starts or resumes, lift it for a pause, send it home when the album is over.
+   *
+   * @param {string|null} was The status before.
+   * @param {string} status The status now.
+   * @param {boolean} newAlbum Whether the album changed.
+   */
+  moveArm(was, status, newAlbum) {
+    const S = Turntable.STATUS;
+    if (status === S.STARTING && (was !== S.STARTING || newAlbum)) {
+      this.heard = null;
+      this.arm.cue();
+    } else if (status === S.PLAYING && (was === S.STARTING || was === S.PAUSED)) {
+      this.arm.lower();
+    } else if (status === S.PAUSED && was !== S.PAUSED) {
+      this.arm.lift();
+    } else if ((status === S.ENDED || status === S.IDLE) && status !== was) {
+      this.heard = null;
+      this.arm.goHome();
+    }
+  }
+
+  /**
+   * Note how far into the album a player report is, and when it came; frames count on from it.
+   * Reports from other music are ignored.
+   *
+   * @param {object|null} state The SDK's playback state.
+   */
+  hearPlayer(state) {
+    const time = this.turntable.albumTime(state);
+    if (time) {
+      this.heard = { ...time, at: this.now(), running: !state.paused };
+    }
+  }
+
+  /**
+   * How far through the album it is now: the last report, counted on by the clock while the
+   * music runs.
+   *
+   * @returns {number|null} From 0 to 1; null before the player has reported on the album.
+   */
+  albumFraction() {
+    const h = this.heard;
+    if (!h || h.totalSeconds <= 0) {
+      return null;
+    }
+    const since = h.running ? Math.max(0, (this.now() - h.at) / 1000) : 0;
+    return Math.min(1, (h.elapsedSeconds + since) / h.totalSeconds);
   }
 
   /**
@@ -248,7 +313,15 @@ class TurntableView {
     this.lastTime = time;
     const angle = this.motor.turn(seconds);
     const rim = this.rim.frameAt(angle, this.motor.speedFraction(), this.motor.stoppingDistanceDeg());
+    const fraction = this.status === Turntable.STATUS.PLAYING ? this.albumFraction() : null;
+    if (fraction !== null) {
+      this.arm.track(fraction);
+    }
+    const pose = this.arm.move(seconds);
     if (this.container.getClientRects().length > 0) {
+      const grow = 1 + (pose.raised * this.art.armLiftedGrowPercent) / 100;
+      this.armImage.style.transform = `rotate(${pose.angleDeg}deg) scale(${grow})`;
+      this.armImage.style.setProperty('--arm-raised', String(pose.raised));
       this.rimTurning.style.transform = `rotate(${rim.turnDeg}deg)`;
       this.rimBlurred.style.opacity = String(rim.blur);
       if (this.copyToPrint && this.fontsLoaded) {

@@ -68,6 +68,19 @@ test('label settings out of range, or zones upside down, take their defaults', (
   assert.equal(VinylSettingsChecker.check({ ...VINYL_SETTINGS, labelDiameterPx: 1103 }).labelDiameterPx, 1103);
 });
 
+test('arm settings out of range take their defaults', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS, armLiftedGrowPercent: 21, armFirstGrooveDeg: -181, armLastGrooveDeg: 181,
+    armLiftSeconds: -0.1, armLowerSeconds: 10.1, armSwingSeconds: -1, armHoverSeconds: 11,
+  });
+  for (const key of ['armLiftedGrowPercent', 'armFirstGrooveDeg', 'armLastGrooveDeg', 'armLiftSeconds',
+    'armLowerSeconds', 'armSwingSeconds', 'armHoverSeconds']) {
+    assert.equal(checked[key], D[key], key);
+  }
+  assert.equal(VinylSettingsChecker.check({ ...VINYL_SETTINGS, armLiftedGrowPercent: 20 }).armLiftedGrowPercent, 20);
+});
+
 test('bad labels are dropped, each with a warning naming it; none left means the defaults', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const good = { image: 'img/x.png', topInk: '#ffffff', bottomInk: '#000000' };

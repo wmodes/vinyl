@@ -149,8 +149,9 @@ class SpotifyApiClient {
    * The album's playable tracks in album order, following Spotify's pages.
    *
    * @param {string} albumId A Spotify album ID.
-   * @returns {Promise<{uri: string, name: string, artist: string}[]>} Empty on failure; `artist`
-   *   is the track's artists' names (see artistNames).
+   * @returns {Promise<{uri: string, name: string, artist: string, seconds: number}[]>} Empty on
+   *   failure; `artist` is the track's artists' names (see artistNames); `seconds` its length
+   *   (0 when Spotify gives none).
    */
   async getAlbumTracks(albumId) {
     if (!this.isId(albumId, 'album ID')) {
@@ -171,6 +172,7 @@ class SpotifyApiClient {
           uri: item.uri,
           name: typeof item.name === 'string' ? item.name : '',
           artist: SpotifyApiClient.artistNames(item.artists),
+          seconds: Number.isFinite(item.duration_ms) && item.duration_ms > 0 ? item.duration_ms / 1000 : 0,
         })));
       path = reply.data.next ? reply.data.next.replace(SpotifyApiClient.API_URL, '') : null;
     }

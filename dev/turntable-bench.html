@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Turntable bench</title>
+<!--
+  Turntable bench: the app's Turntable view (TurntableView with its ToneArm, PlatterMotor,
+  PlatterRim, LabelStock, LabelPrinter), built from the app's own settings, driven by a stand-in
+  turntable and player instead of Spotify. The album is short, so the arm's whole crossing can be
+  watched: press "play album", then pause, resume, end, or play another.
+  Open http://127.0.0.1:8000/dev/turntable-bench.html with the repo served from its root.
+-->
+<link rel="stylesheet" href="../css/app.css">
+<style>
+  body { margin: 0; background: #181818; color: #ddd; font: 14px system-ui, sans-serif; overflow: hidden; }
+  .bar { padding: 8px 12px; display: flex; gap: 8px; align-items: center; }
+  #turntable { height: calc(100vh - 44px); }
+  #state { margin-left: 12px; font-variant-numeric: tabular-nums; }
+</style>
+</head>
+<body>
+<div class="bar">
+  <button id="play">play album</button>
+  <button id="pause">pause</button>
+  <button id="resume">resume</button>
+  <button id="end">end album</button>
+  album length <select id="length"><option value="20">1 min</option><option value="60" selected>3 min</option><option value="600">30 min</option></select>
+  <span id="state"></span>
+</div>
+<div id="turntable"></div>
+
+<script src="../js/value-check.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/album.js"></script>
+<script src="../js/album-end-guard.js"></script>
+<script src="../js/album-timeline.js"></script>
+<script src="../js/turntable.js"></script>
+<script src="../js/label-copy.js"></script>
+<script src="../js/label-stock.js"></script>
+<script src="../js/platter-motor.js"></script>
+<script src="../js/platter-rim.js"></script>
+<script src="../js/tone-arm.js"></script>
+<script src="../js/groove-texture.js"></script>
+<script src="../js/label-printer.js"></script>
+<script src="../js/turntable-view.js"></script>
+<script>
+  const c = VINYL_CONFIG;
+  const S = Turntable.STATUS;
+  const SETUP_SECONDS = 3;     // the stand-in for setting the album up, before the music starts
+  const ALBUMS = [
+    { id: '1vz94WpXDVYIEGja8cjFNa', name: 'Blue', artist: 'Joni Mitchell', year: '1971' },
+    { id: '0YZ6cqLTiwUJr2iOjo9y3g', name: 'Rain Dogs', artist: 'Tom Waits', year: '1985' },
+    { id: '2guirTSEqLizK7j9i1MTTZ', name: 'Kind of Blue', artist: 'Miles Davis', year: '1959' },
+  ].map((a) => new Album(a));
+  let albumIndex = -1;
+
+  // A stand-in Turntable: its status, its album, and how far into the album a report is.
+  const turntable = {
+    current: S.IDLE, currentAlbum: null, timeline: null, listeners: [],
+    status() { return this.current; },
+    album() { return this.currentAlbum; },
+    onChange(fn) { this.listeners.push(fn); },
+    set(status, album) { this.current = status; this.currentAlbum = album; this.listeners.forEach((fn) => fn(status, album)); },
+    albumTime(state) {
+      const elapsed = this.timeline && state ? this.timeline.elapsedSeconds(AlbumEndGuard.currentUris(state), state.position) : null;
+      return elapsed === null ? null : { elapsedSeconds: elapsed, totalSeconds: this.timeline.totalSeconds };
+    },
+  };
+
+  // A stand-in player: three tracks; reports on starting, pausing, resuming and changing track,
+  // as the Spotify player does.
+  const player = {
+    listeners: [], tracks: [], startedAt: 0, positionMs: 0, paused: true, trackIndex: -1,
+    onStateChange(fn) { this.listeners.push(fn); },
+    elapsedMs() { return this.positionMs + (this.paused ? 0 : performance.now() - this.startedAt); },
+    report() {
+      const at = this.where();
+      const state = { paused: this.paused, position: at.positionMs, duration: at.track.seconds * 1000,
+        track_window: { current_track: { uri: at.track.uri } } };
+      this.listeners.forEach((fn) => fn(state));
+    },
+    where() {
+      let ms = this.elapsedMs();
+      for (const [i, track] of this.tracks.entries()) {
+        if (ms < track.seconds * 1000 || i === this.tracks.length - 1) { return { index: i, track, positionMs: ms }; }
+        ms -= track.seconds * 1000;
+      }
+      return null;
+    },
+    start(tracks) { this.tracks = tracks; this.positionMs = 0; this.paused = false; this.startedAt = performance.now(); this.trackIndex = 0; this.report(); },
+    pause() { this.positionMs = this.elapsedMs(); this.paused = true; this.report(); },
+    resume() { this.startedAt = performance.now(); this.paused = false; this.report(); },
+    stop() { this.positionMs = this.elapsedMs(); this.paused = true; this.tracks = []; },
+  };
+
+  new TurntableView({
+    container: document.getElementById('turntable'),
+    art: {
+      deckImage: `../${c.turntableDeckImage}`, recordImage: `../${c.turntableRecordImage}`,
+      reflectionImage: `../${c.turntableReflectionImage}`, armImage: `../${c.turntableArmImage}`,
+      recordAtPx: c.turntableRecordAtPx, reflectionAtPx: c.turntableReflectionAtPx,
+      armHingeAtPx: c.turntableArmHingeAtPx, armHingeInImagePx: c.turntableArmHingeInImagePx,
+      armLiftedGrowPercent: c.armLiftedGrowPercent, labelDiameterPx: c.labelDiameterPx,
+    },
+    shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
+    grooves: { radiiPx: c.grooveRadiiPx, spacingPx: c.grooveSpacingPx, darkestPercent: c.grooveDarkestPercent, arcDeg: c.grooveArcDeg },
+    motor: new PlatterMotor({ rpm: c.platterRpm, spinUpSeconds: c.platterSpinUpSeconds, spinDownSeconds: c.platterSpinDownSeconds }),
+    rim: new PlatterRim({
+      centerPx: c.platterRimCenterPx, radiiPx: c.platterRimRadiiPx, blurDeg: c.rimBlurDeg,
+      blurSpeedPercent: c.rimBlurSpeedPercent, featherPx: c.rimFeatherPx, samplesPerTurn: c.rimSamplesPerTurn,
+      strobe: { rowRadiiPx: c.strobeRowRadiiPx, centerDeg: c.strobeCenterDeg, rowDots: c.strobeRowDots,
+        frozenDots: c.strobeFrozenDots, streakDots: c.strobeStreakDots },
+    }),
+    arm: new ToneArm({
+      firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, liftSeconds: c.armLiftSeconds,
+      lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
+    }),
+    labelStock: new LabelStock({ labels: c.turntableLabels.map((l) => ({ ...l, image: `../${l.image}` })) }),
+    labelPrinter: new LabelPrinter({
+      layout: {
+        font: c.labelFont, printRadiusPx: c.labelPrintRadiusPx, lineHeightEm: c.labelLineHeightEm,
+        capHeightEm: c.labelCapHeightEm, companyZonePx: c.labelCompanyZonePx, companySizesPx: c.labelCompanySizesPx,
+        detailsZonePx: c.labelDetailsZonePx, titleSizePx: c.labelTitleSizePx, artistSizePx: c.labelArtistSizePx,
+        songSizePx: c.labelSongSizePx, smallestPercent: c.labelSmallestPercent, columnGapPx: c.labelColumnGapPx,
+        catalogAtPx: c.labelCatalogAtPx, catalogSizePx: c.labelCatalogSizePx,
+        copyrightZonePx: c.labelCopyrightZonePx, copyrightSizesPx: c.labelCopyrightSizesPx,
+      },
+    }),
+    turntable,
+    device: player,
+    readLabel: async (album) => LabelCopy.fromSpotify(null, album),
+    makeCopy: (album) => LabelCopy.fromSpotify(null, album),
+    fontsReady: document.fonts.ready,
+  });
+
+  let setupTimer = null;
+  document.getElementById('play').onclick = () => {
+    clearTimeout(setupTimer);
+    player.stop();
+    albumIndex = (albumIndex + 1) % ALBUMS.length;
+    const album = ALBUMS[albumIndex];
+    const seconds = Number(document.getElementById('length').value);
+    const tracks = [1, 2, 3].map((n) => ({ uri: `${album.id}:${n}`, seconds }));
+    turntable.timeline = new AlbumTimeline(tracks);
+    turntable.set(S.STARTING, album);
+    setupTimer = setTimeout(() => { turntable.set(S.PLAYING, album); player.start(tracks); }, SETUP_SECONDS * 1000);
+  };
+  document.getElementById('pause').onclick = () => {
+    if (turntable.status() !== S.PLAYING) return;
+    turntable.set(S.PAUSED, turntable.album());
+    player.pause();
+  };
+  document.getElementById('resume').onclick = () => {
+    if (turntable.status() !== S.PAUSED) return;
+    turntable.set(S.PLAYING, turntable.album());
+    player.resume();
+  };
+  const end = () => { player.stop(); turntable.set(S.ENDED, turntable.album()); };
+  document.getElementById('end').onclick = () => { if (turntable.album()) end(); };
+
+  // The player reports each new track, and the album ends after its last.
+  const stateLine = document.getElementById('state');
+  setInterval(() => {
+    if (turntable.status() === S.PLAYING && player.tracks.length) {
+      const total = turntable.timeline.totalSeconds;
+      const elapsed = player.elapsedMs() / 1000;
+      if (elapsed >= total) { end(); return; }
+      const at = player.where();
+      if (at.index !== player.trackIndex) { player.trackIndex = at.index; player.report(); }
+    }
+    const t = turntable.timeline ? `${Math.floor(player.elapsedMs() / 1000)} s of ${turntable.timeline.totalSeconds} s` : '';
+    stateLine.textContent = `${turntable.status()} ${t}`;
+  }, 250);
+</script>
+</body>
+</html>

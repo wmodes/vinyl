@@ -187,6 +187,23 @@ const VINYL_SETTINGS = {
   turntableArmHingeAtPx: [1394, 297],
   turntableArmHingeInImagePx: [198, 190],
 
+  // The tone arm's angle (degrees clockwise from its rest, as the picture has it) with the
+  // needle on the first groove, where the album starts, and on the last, where it ends; the arm
+  // crosses between them at the album's pace. From -180 to 180.
+  armFirstGrooveDeg: 20.4,
+  armLastGrooveDeg: 43.2,
+  // How long the cue lever takes to raise the arm, and to set the needle down (damped, so
+  // slower). Higher is a lazier lever. From 0 to 10.
+  armLiftSeconds: 0.4,
+  armLowerSeconds: 1.0,
+  // How long the raised arm takes to swing between its rest and the record. From 0 to 10.
+  armSwingSeconds: 1.2,
+  // How long the raised arm hangs over the record at the album's end before it swings home.
+  // From 0 to 10.
+  armHoverSeconds: 0.4,
+  // How much bigger the raised arm is drawn, as it is nearer the eye. From 0 to 20.
+  armLiftedGrowPercent: 2,
+
   // The platter's speed, in turns a minute: 33.33 for an LP.
   platterRpm: 33.33,
 
@@ -413,6 +430,13 @@ class VinylSettingsChecker {
     turntableReflectionAtPx: [87.5, 74.5],
     turntableArmHingeAtPx: [1394, 297],
     turntableArmHingeInImagePx: [198, 190],
+    armFirstGrooveDeg: 20.4,
+    armLastGrooveDeg: 43.2,
+    armLiftSeconds: 0.4,
+    armLowerSeconds: 1.0,
+    armSwingSeconds: 1.2,
+    armHoverSeconds: 0.4,
+    armLiftedGrowPercent: 2,
     platterRpm: 33.33,
     platterSpinUpSeconds: 0.5,
     platterSpinDownSeconds: 1.0,
@@ -562,6 +586,13 @@ class VinylSettingsChecker {
       turntableReflectionAtPx: list('turntableReflectionAtPx', 0, 5000, 2),
       turntableArmHingeAtPx: list('turntableArmHingeAtPx', 0, 5000, 2),
       turntableArmHingeInImagePx: list('turntableArmHingeInImagePx', 0, 5000, 2),
+      armFirstGrooveDeg: num('armFirstGrooveDeg', -180, 180),
+      armLastGrooveDeg: num('armLastGrooveDeg', -180, 180),
+      armLiftSeconds: num('armLiftSeconds', 0, 10),
+      armLowerSeconds: num('armLowerSeconds', 0, 10),
+      armSwingSeconds: num('armSwingSeconds', 0, 10),
+      armHoverSeconds: num('armHoverSeconds', 0, 10),
+      armLiftedGrowPercent: num('armLiftedGrowPercent', 0, 20),
       platterRpm: num('platterRpm', 1, 100),
       platterSpinUpSeconds: num('platterSpinUpSeconds', 0, 10),
       platterSpinDownSeconds: num('platterSpinDownSeconds', 0, 10),

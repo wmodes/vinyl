@@ -10,6 +10,7 @@ globalThis.Album = require('../js/album.js');
 globalThis.PlaybackSettings = require('../js/playback-settings.js');
 globalThis.PlaybackSettingsKeeper = require('../js/playback-settings-keeper.js');
 globalThis.AlbumEndGuard = require('../js/album-end-guard.js');
+globalThis.AlbumTimeline = require('../js/album-timeline.js');
 const Turntable = require('../js/turntable.js');
 
 const ALBUM = new Album({ id: '1234567890abcdefghijkl', name: 'Closing Time', artist: 'Tom Waits' });
@@ -65,7 +66,8 @@ function makeTurntable() {
   };
   const api = {
     tracks: TRACKS,
-    getAlbumTracks: async () => api.tracks.map((uri) => ({ uri, name: `name of ${uri}`, artist: `artist of ${uri}` })),
+    getAlbumTracks: async () => api.tracks.map((uri) => ({ uri, name: `name of ${uri}`, artist: `artist of ${uri}`, seconds: api.seconds })),
+    seconds: 60,                   // each track's length
     getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
     transferPlayback: async () => true,
     applySettings: async () => true,
@@ -204,6 +206,41 @@ test('only the album\'s own tracks count as album tracks', async () => {
   assert.equal(t.turntable.isAlbumTrack(state(TRACKS[0])), true);
   assert.equal(t.turntable.isAlbumTrack(state('spotify:track:autoplay')), false);
   assert.equal(t.turntable.isAlbumTrack(null), false);
+});
+
+test('album time: the album\'s tracks end to end, once they have been read', async () => {
+  const t = makeTurntable();
+  assert.equal(t.turntable.albumTime(state(TRACKS[1])), null);
+  await startPlaying(t);
+  assert.deepEqual(t.turntable.albumTime(state(TRACKS[1], { position: 30000 })), { elapsedSeconds: 90, totalSeconds: 180 });
+  const relinked = state('spotify:track:elsewhere');
+  relinked.track_window.current_track.linked_from = { uri: TRACKS[2] };
+  assert.deepEqual(t.turntable.albumTime(relinked), { elapsedSeconds: 120, totalSeconds: 180 });
+  assert.equal(t.turntable.albumTime(state('spotify:track:autoplay')), null);
+  assert.equal(t.turntable.albumTime(null), null);
+});
+
+test('album time is forgotten when another album starts, and a track of unknown length takes no time', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  t.api.seconds = undefined;
+  t.turntable.playAlbum(ALBUM);
+  assert.equal(t.turntable.albumTime(state(TRACKS[1])), null);
+  await settle();
+  await t.clock.advance(4000);
+  assert.deepEqual(t.turntable.albumTime(state(TRACKS[2], { position: 5000 })), { elapsedSeconds: 0, totalSeconds: 0 });
+});
+
+test('album time is forgotten when Spotify will not start the album', async () => {
+  const t = makeTurntable();
+  t.api.accepts = false;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(500);
+  assert.notEqual(t.turntable.albumTime(state(TRACKS[0])), null, 'known while the needle drops');
+  await t.clock.advance(3500);
+  await settle();
+  assert.equal(t.turntable.albumTime(state(TRACKS[0])), null);
 });
 
 test('the volume sets the music and the sounds together', async () => {

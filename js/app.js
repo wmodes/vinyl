@@ -7,8 +7,8 @@
  * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper) and past
  * searches (SearchKeeper), and the views (SearchBox, AlbumGrid, RecentsList, HomePanel,
  * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls, and TurntableView with its
- * PlatterMotor, PlatterRim, LabelStock and LabelPrinter), with OtherAlbumsFinder finding the
- * home page's "Other albums".
+ * PlatterMotor, PlatterRim, ToneArm, LabelStock and LabelPrinter), with OtherAlbumsFinder
+ * finding the home page's "Other albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -279,6 +279,7 @@ class VinylApp {
         reflectionAtPx: c.turntableReflectionAtPx,
         armHingeAtPx: c.turntableArmHingeAtPx,
         armHingeInImagePx: c.turntableArmHingeInImagePx,
+        armLiftedGrowPercent: c.armLiftedGrowPercent,
         labelDiameterPx: c.labelDiameterPx,
       },
       shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
@@ -298,6 +299,14 @@ class VinylApp {
           frozenDots: c.strobeFrozenDots,
           streakDots: c.strobeStreakDots,
         },
+      }),
+      arm: new ToneArm({
+        firstGrooveDeg: c.armFirstGrooveDeg,
+        lastGrooveDeg: c.armLastGrooveDeg,
+        liftSeconds: c.armLiftSeconds,
+        lowerSeconds: c.armLowerSeconds,
+        swingSeconds: c.armSwingSeconds,
+        hoverSeconds: c.armHoverSeconds,
       }),
       labelStock: new LabelStock({ labels: c.turntableLabels }),
       labelPrinter: new LabelPrinter({
@@ -321,6 +330,7 @@ class VinylApp {
         },
       }),
       turntable: this.turntable,
+      device: this.device,
       readLabel: async (album) => LabelCopy.fromSpotify(await this.api.getAlbum(album.id), album),
       makeCopy: (album) => LabelCopy.fromSpotify(null, album),
       fontsReady: win.document.fonts.ready,

@@ -12,10 +12,11 @@
  * needle-lift sound plays after the music, and the crackle stops when the needle comes up (a
  * cue time of the lift sound). The listener's settings are put back then.
  *
- * Listeners hear about status changes (onChange) and problems (onProblem).
+ * Listeners hear about status changes (onChange) and problems (onProblem), and can ask how far
+ * into the album a player state is (albumTime), from the album's tracks laid end to end.
  *
  * Usable in the browser as a plain script (defines the global Turntable) and in Node for tests
- * (module.exports). Needs the globals Album, AlbumEndGuard, PlaybackSettings,
+ * (module.exports). Needs the globals Album, AlbumEndGuard, AlbumTimeline, PlaybackSettings,
  * PlaybackSettingsKeeper and ValueCheck.
  */
 class Turntable {
@@ -96,6 +97,7 @@ class Turntable {
     this.changeListeners = [];
     this.problemListeners = [];
     this.firstTrackHeard = Turntable.NO_TRACK;
+    this.timeline = null;       // the album's tracks laid end to end, once read
   }
 
   /** @returns {string} One of Turntable.STATUS. */
@@ -148,6 +150,7 @@ class Turntable {
     this.guard.stopWatching();
     this.sounds.stopCrackle();
     this.firstTrackHeard = Turntable.NO_TRACK;
+    this.timeline = null;
     this.setStatus(Turntable.STATUS.STARTING, album);
     if (wasPlaying) {
       await this.device.pause();
@@ -168,6 +171,10 @@ class Turntable {
     }
     const trackUris = tracks.map((track) => track.uri);
     this.firstTrackHeard = Object.freeze({ name: tracks[0].name, artist: tracks[0].artist });
+    this.timeline = new AlbumTimeline(tracks.map((track) => ({
+      uri: track.uri,
+      seconds: Number.isFinite(track.seconds) && track.seconds > 0 ? track.seconds : 0,   // unknown: no room on the record
+    })));
     this.setStatus(Turntable.STATUS.STARTING, album);   // tell the listeners the first track
     await this.takeOver(deviceId);
     if (run !== this.run) {
@@ -261,6 +268,21 @@ class Turntable {
    */
   isAlbumTrack(state) {
     return this.guard.isOnAlbum(state);
+  }
+
+  /**
+   * How far into the album a player state is: the album's tracks laid end to end.
+   *
+   * @param {object|null} state The SDK's playback state.
+   * @returns {{elapsedSeconds: number, totalSeconds: number}|null} null before the album's
+   *   tracks have been read, and for a state not on the album.
+   */
+  albumTime(state) {
+    if (!this.timeline || !state) {
+      return null;
+    }
+    const elapsed = this.timeline.elapsedSeconds(AlbumEndGuard.currentUris(state), state.position);
+    return elapsed === null ? null : { elapsedSeconds: elapsed, totalSeconds: this.timeline.totalSeconds };
   }
 
   /**
@@ -386,6 +408,7 @@ class Turntable {
    * @returns {boolean} false, for the caller to return.
    */
   fail(problem) {
+    this.timeline = null;
     this.setStatus(Turntable.STATUS.IDLE, null);
     this.problemListeners.forEach((listener) => listener(problem));
     return false;

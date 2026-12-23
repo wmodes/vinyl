@@ -49,13 +49,13 @@ test('requests carry the bearer token and a JSON body', async () => {
 
 test('getAlbumTracks follows pages and keeps album order', async () => {
   const fetchFn = fakeFetch(
-    { status: 200, json: { items: [{ uri: 't1', name: 'One', artists: [{ name: 'A' }, { name: 'B' }] }, { uri: 't2', name: 'Two' }], next: `${API}/albums/${ALBUM}/tracks?offset=2&limit=2` } },
+    { status: 200, json: { items: [{ uri: 't1', name: 'One', artists: [{ name: 'A' }, { name: 'B' }], duration_ms: 61500 }, { uri: 't2', name: 'Two', duration_ms: -3 }], next: `${API}/albums/${ALBUM}/tracks?offset=2&limit=2` } },
     { status: 200, json: { items: [{ uri: 't3', name: 'Three', artists: [{ name: 'C' }] }], next: null } },
   );
   const { api } = makeClient({ fetchFn });
   assert.deepEqual(await api.getAlbumTracks(ALBUM), [
-    { uri: 't1', name: 'One', artist: 'A, B' }, { uri: 't2', name: 'Two', artist: '' },
-    { uri: 't3', name: 'Three', artist: 'C' },
+    { uri: 't1', name: 'One', artist: 'A, B', seconds: 61.5 }, { uri: 't2', name: 'Two', artist: '', seconds: 0 },
+    { uri: 't3', name: 'Three', artist: 'C', seconds: 0 },
   ]);
   assert.equal(fetchFn.calls[0].url, `${API}/albums/${ALBUM}/tracks?limit=50&market=from_token`);
   assert.equal(fetchFn.calls[1].url, `${API}/albums/${ALBUM}/tracks?offset=2&limit=2`);

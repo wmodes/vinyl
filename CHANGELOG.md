@@ -49,6 +49,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   a label that isn't fails the image check anyway).
 - `LabelCopy.albumHash`: a number from the album's artist and title, capitals ignored.
 - `dev/label-sheet.html`, a testbench: one album printed on every label side by side.
+- The tone arm follows the album (`ToneArm`). While an album is set up the arm lifts and swings
+  over the first groove; when the music starts the needle sets down, and the arm crosses the
+  record at the album's pace, reaching the last groove at the album's end. A pause lifts it
+  where it is and resuming sets it down there; at the album's end it lifts, hangs a moment,
+  swings home and sets down on its rest. Another album sends it back to the first groove from
+  wherever it is. Raised, it is drawn a little bigger with its shadow further off. The music
+  does not yet wait for the needle (it starts and resumes as before).
+- How far into the album the player is: `AlbumTimeline` lays the album's tracks end to end;
+  `Turntable.albumTime` gives a player state's place in it; the view counts on from the last
+  report by the clock. `SpotifyApiClient.getAlbumTracks` now gives each track's length.
+- Settings for the arm: `armFirstGrooveDeg`, `armLastGrooveDeg`, `armLiftSeconds`,
+  `armLowerSeconds`, `armSwingSeconds`, `armHoverSeconds`, `armLiftedGrowPercent`.
+- `dev/turntable-bench.html`, a testbench: the Turntable view driven by a stand-in turntable and
+  player with a short album, with play, pause, resume and end buttons.
 
 ### Changed
 - The label's copyright line is printed straight under the songs (`labelCopyrightZonePx`,

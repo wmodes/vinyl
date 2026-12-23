@@ -1220,5 +1220,12 @@ body.signed-out #right-panel {
 }
 
 .tv-arm {
-  filter: drop-shadow(4px 6px 3px rgba(0, 0, 0, .35));
+  /* The arm's shadow: close and sharp with the needle down, further off and softer as the cue
+     lever raises it. --arm-raised goes from 0 (down) to 1 (up); the view sets it each frame. */
+  --arm-raised: 0;
+  filter: drop-shadow(
+    calc(4px + 12px * var(--arm-raised))
+    calc(6px + 16px * var(--arm-raised))
+    calc(3px + 7px * var(--arm-raised))
+    rgba(0, 0, 0, calc(.35 - .05 * var(--arm-raised))));
 }
