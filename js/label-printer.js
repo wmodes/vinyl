@@ -1,12 +1,12 @@
 /**
  * LabelPrinter: prints a LabelCopy onto the record's label, as most pressings do it.
  *
- * The record company large in the dark top half, on one line or two, at the largest size that
- * fits; title, artist and side A's songs crammed small in the light bottom half, all shrinking
- * together until they fit, songs going to two columns when one won't do, and lines squeezed
- * narrower as a last resort; the catalog number by the hole; the copyright line curved along the
- * bottom rim. Nothing is printed beyond the print radius, so the text keeps inside the label's
- * inner ring.
+ * Above the label's middle band, in its top ink: the record company large, on one line or two,
+ * at the largest size that fits, and the made-up catalog number. Below the band, in its bottom
+ * ink: title, artist and side A's songs crammed small, all shrinking together until they fit,
+ * songs going to two columns when one won't do, and lines squeezed narrower as a last resort;
+ * then the copyright line, straight. Nothing is printed beyond the print radius, so the text
+ * keeps clear of any fine print round the label's rim.
  *
  * It prints into an SVG element whose coordinates are record pixels from the spindle (the view
  * sets its viewBox so). Fitting needs the text measured, so print only while the SVG is shown
@@ -23,10 +23,10 @@ class LabelPrinter {
 
   /**
    * @param {object} options
-   * @param {object} options.layout The label settings: font, darkInk, lightInk, printRadiusPx,
-   *   lineHeightEm, capHeightEm, companyZonePx, companySizesPx, detailsZonePx, titleSizePx,
-   *   artistSizePx, songSizePx, smallestPercent, columnGapPx, catalogAtPx, catalogSizePx,
-   *   rimRadiusPx, rimSizesPx, rimArcDeg, rimLetterSpacingPx (see js/config.js).
+   * @param {object} options.layout The label settings: font, printRadiusPx, lineHeightEm,
+   *   capHeightEm, companyZonePx, companySizesPx, detailsZonePx, titleSizePx, artistSizePx,
+   *   songSizePx, smallestPercent, columnGapPx, catalogAtPx, catalogSizePx, copyrightZonePx,
+   *   copyrightSizesPx (see js/config.js).
    */
   constructor({ layout }) {
     this.layout = layout;
@@ -37,8 +37,9 @@ class LabelPrinter {
    *
    * @param {SVGSVGElement} svg
    * @param {LabelCopy} copy
+   * @param {{topInk: string, bottomInk: string}} label The label it is printed on (LabelStock).
    */
-  print(svg, copy) {
+  print(svg, copy, label) {
     const L = this.layout;
     svg.replaceChildren();
     const make = (tag) => svg.appendChild(svg.ownerDocument.createElementNS(LabelPrinter.SVG_NS, tag));
@@ -49,19 +50,19 @@ class LabelPrinter {
       el.setAttribute('font-weight', weight);
       return el;
     };
-    this.printCompany(ink(make('text'), L.lightInk, 800), copy.company);
-    this.printDetails(ink(make('text'), L.darkInk, 500), copy);
-    const catalog = ink(make('text'), L.darkInk, 600);
+    this.printCompany(ink(make('text'), label.topInk, 800), copy.company);
+    const catalog = ink(make('text'), label.topInk, 600);
     catalog.setAttribute('x', L.catalogAtPx[0]);
     catalog.setAttribute('y', L.catalogAtPx[1]);
     catalog.setAttribute('font-size', L.catalogSizePx);
     catalog.textContent = copy.catalogNumber();
-    const defs = make('defs');
-    this.printRim(ink(make('text'), L.darkInk, 500), defs, copy.copyright().toUpperCase());
+    this.printDetails(ink(make('text'), label.bottomInk, 500), copy);
+    this.printLine(ink(make('text'), label.bottomInk, 500), copy.copyright().toUpperCase(),
+      L.copyrightZonePx, L.copyrightSizesPx);
   }
 
   /**
-   * The record company in the top half: the largest size that fits, on one line or two.
+   * The record company above the band: the largest size that fits, on one line or two.
    *
    * @param {SVGTextElement} el
    * @param {string} company
@@ -72,9 +73,9 @@ class LabelPrinter {
     if (!upper) {
       return;
     }
-    const [largest, smallest] = this.layout.companySizesPx;
+    const sizes = this.layout.companySizesPx;
     let last = null;
-    for (let size = largest; size >= smallest; size -= 1) {
+    for (let size = Math.max(...sizes); size >= Math.min(...sizes); size -= 1) {
       for (const n of [1, 2]) {
         last = this.layoutRows(LabelPrinter.splitLines(upper, n).map((line) => ({ parts: [line], size, weight: 800 })),
           this.layout.companyZonePx);
@@ -87,7 +88,27 @@ class LabelPrinter {
   }
 
   /**
-   * The fine print in the bottom half: title, artist, then side A's songs.
+   * One line of text in a zone, at the largest size that fits; squeezed at the smallest if it
+   * still won't.
+   *
+   * @param {SVGTextElement} el
+   * @param {string} text
+   * @param {number[]} zone [top, bottom], from the spindle.
+   * @param {number[]} sizes The largest and smallest size, either way round.
+   */
+  printLine(el, text, zone, sizes) {
+    let last = null;
+    for (let size = Math.max(...sizes); size >= Math.min(...sizes); size -= 1) {
+      last = this.layoutRows([{ parts: [text], size, weight: 500 }], zone);
+      if (this.drawRows(el, last, false)) {
+        return;
+      }
+    }
+    this.drawRows(el, last, true);
+  }
+
+  /**
+   * The fine print below the band: title, artist, then side A's songs.
    *
    * @param {SVGTextElement} el
    * @param {LabelCopy} copy
@@ -120,42 +141,6 @@ class LabelPrinter {
       }
     }
     this.drawRows(el, last, true);
-  }
-
-  /**
-   * The copyright line, curved along the bottom rim, upright to the reader; shrunk to fit, then
-   * squeezed if it still won't.
-   *
-   * @param {SVGTextElement} el
-   * @param {SVGDefsElement} defs Where its curve goes.
-   * @param {string} text
-   */
-  printRim(el, defs, text) {
-    const L = this.layout;
-    const r = L.rimRadiusPx;
-    const half = L.rimArcDeg / 2;
-    const at = (deg) => [r * Math.cos(deg * Math.PI / 180), r * Math.sin(deg * Math.PI / 180)];
-    const [x1, y1] = at(90 + half);
-    const [x2, y2] = at(90 - half);
-    const doc = el.ownerDocument;
-    const path = defs.appendChild(doc.createElementNS(LabelPrinter.SVG_NS, 'path'));
-    path.id = `label-rim-${Math.random().toString(36).slice(2)}`;
-    path.setAttribute('d', `M ${x1} ${y1} A ${r} ${r} 0 ${L.rimArcDeg > 180 ? 1 : 0} 0 ${x2} ${y2}`);
-    const span = el.appendChild(doc.createElementNS(LabelPrinter.SVG_NS, 'textPath'));
-    span.setAttribute('href', `#${path.id}`);
-    span.setAttribute('startOffset', '50%');
-    span.textContent = text;
-    el.setAttribute('letter-spacing', L.rimLetterSpacingPx);
-    const room = r * L.rimArcDeg * Math.PI / 180;
-    const [largest, smallest] = L.rimSizesPx;
-    for (let size = largest; size >= smallest; size -= 1) {
-      el.setAttribute('font-size', size);
-      if (el.getComputedTextLength() <= room) {
-        return;
-      }
-    }
-    span.setAttribute('textLength', room);
-    span.setAttribute('lengthAdjust', 'spacingAndGlyphs');
   }
 
   /**

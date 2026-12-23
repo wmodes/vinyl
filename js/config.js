@@ -168,10 +168,9 @@ const VINYL_SETTINGS = {
   //
 
   // The pictures, relative to the app's folder: the deck (with an empty platter), the bare
-  // record, its paper label, the light's reflection on the vinyl, and the tone arm.
+  // record, the light's reflection on the vinyl, and the tone arm. (The labels are below.)
   turntableDeckImage: 'img/turntable/turntable-upscale.png',
   turntableRecordImage: 'img/turntable/album-blank.png',
-  turntableLabelImage: 'img/turntable/album-label-1.png',
   turntableReflectionImage: 'img/turntable/album-reflection.png',
   turntableArmImage: 'img/turntable/tone-arm-upscale.png',
 
@@ -247,18 +246,32 @@ const VINYL_SETTINGS = {
   strobeStreakDots: 3,
 
   //
-  // The record's printed label, as most pressings print it: the record company large in the dark
-  // top half; title, artist and side A's songs crammed small in the light bottom half; a made-up
-  // catalog number by the hole; the copyright along the bottom rim. Positions are in record
-  // pixels from the spindle ([x, y], y downward; zones are [top, bottom]).
+  // The record's printed label, as most pressings print it. Each label picture has a band across
+  // its middle (side, speed, stereo) and room above and below it: the record company large above,
+  // with a made-up catalog number; title, artist and side A's songs crammed small below, with the
+  // copyright line under them. Positions are in record pixels from the spindle ([x, y], y
+  // downward; zones are [top, bottom]).
   //
 
+  // The blank labels, each a picture (square, the label filling it, the hole in its middle) with
+  // its inks, as colors such as #5d5242: topInk for what is printed above the middle band,
+  // bottomInk for what is printed below it. An album always gets the same label, picked by its
+  // artist and title. Add or take away labels freely; at least one.
+  turntableLabels: [
+    { image: 'img/turntable/label-1.png', topInk: '#fae5c1', bottomInk: '#5f4e37' },
+    { image: 'img/turntable/label-2.png', topInk: '#4d0d04', bottomInk: '#4d0d04' },
+    { image: 'img/turntable/label-3.png', topInk: '#b8a091', bottomInk: '#b8a091' },
+    { image: 'img/turntable/label-4.png', topInk: '#969ea1', bottomInk: '#969ea1' },
+    { image: 'img/turntable/label-5.png', topInk: '#d9c5c7', bottomInk: '#d9c5c7' },
+    { image: 'img/turntable/label-6.png', topInk: '#65330e', bottomInk: '#65330e' },
+    { image: 'img/turntable/label-7.png', topInk: '#252c2d', bottomInk: '#252c2d' },
+    { image: 'img/turntable/label-8.png', topInk: '#b9b0a9', bottomInk: '#b9b0a9' },
+  ],
+  // How wide the label is drawn on the record, centered on the spindle. From 10 to 1103.
+  labelDiameterPx: 371,
   // The lettering's typeface, as a CSS font list.
   labelFont: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif',
-  // The label's two inks: dark, for the fine print, and light, for the record company.
-  labelDarkInk: '#5d5242',
-  labelLightInk: '#f8e1bc',
-  // Nothing is printed further than this from the spindle (inside the label's inner ring).
+  // Nothing is printed further than this from the spindle (inside any fine print round the rim).
   // From 10 to 552.
   labelPrintRadiusPx: 138,
   // Line spacing, and the height of a capital letter, in font sizes. From 0.1 to 5.
@@ -271,7 +284,7 @@ const VINYL_SETTINGS = {
   // The fine print's zone, and its sizes: title, artist, songs. They shrink together until they
   // fit, down to labelSmallestPercent of these; songs go to two columns when one won't do.
   // Sizes from 1 to 100.
-  labelDetailsZonePx: [46, 140],
+  labelDetailsZonePx: [46, 112],
   labelTitleSizePx: 13,
   labelArtistSizePx: 11,
   labelSongSizePx: 8.5,
@@ -279,16 +292,14 @@ const VINYL_SETTINGS = {
   labelSmallestPercent: 55,
   // The gap between two columns of songs. From 0 to 100.
   labelColumnGapPx: 8,
-  // The catalog number: where its middle sits, and its size (from 1 to 100).
-  labelCatalogAtPx: [-72, 30],
+  // The catalog number, in topInk: where the middle of its baseline sits, and its size (from 1
+  // to 100).
+  labelCatalogAtPx: [0, -42],
   labelCatalogSizePx: 9,
-  // The copyright line along the bottom rim: its baseline's radius, its largest and smallest
-  // size (it shrinks to fit), how much of the circle it may use (from 10 to 360 degrees), and its
-  // letter spacing (from 0 to 20).
-  labelRimRadiusPx: 161,
-  labelRimSizesPx: [9, 6],
-  labelRimArcDeg: 200,
-  labelRimLetterSpacingPx: 1.2,
+  // The copyright line, straight, under the songs: its zone, and its largest and smallest size
+  // (it takes the largest that fits the print circle, then is squeezed). Sizes from 1 to 100.
+  labelCopyrightZonePx: [114, 126],
+  labelCopyrightSizesPx: [7, 5],
 
   //
   // Sounds. Each kind is a list of variants; each time, one is picked at random. A variant
@@ -396,7 +407,6 @@ class VinylSettingsChecker {
     debugLogMaxLines: 300,
     turntableDeckImage: 'img/turntable/turntable-upscale.png',
     turntableRecordImage: 'img/turntable/album-blank.png',
-    turntableLabelImage: 'img/turntable/album-label-1.png',
     turntableReflectionImage: 'img/turntable/album-reflection.png',
     turntableArmImage: 'img/turntable/tone-arm-upscale.png',
     turntableRecordAtPx: [86, 73],
@@ -424,26 +434,33 @@ class VinylSettingsChecker {
     strobeRowDots: 182,
     strobeFrozenDots: 2,
     strobeStreakDots: 3,
+    turntableLabels: [
+      { image: 'img/turntable/label-1.png', topInk: '#fae5c1', bottomInk: '#5f4e37' },
+      { image: 'img/turntable/label-2.png', topInk: '#4d0d04', bottomInk: '#4d0d04' },
+      { image: 'img/turntable/label-3.png', topInk: '#b8a091', bottomInk: '#b8a091' },
+      { image: 'img/turntable/label-4.png', topInk: '#969ea1', bottomInk: '#969ea1' },
+      { image: 'img/turntable/label-5.png', topInk: '#d9c5c7', bottomInk: '#d9c5c7' },
+      { image: 'img/turntable/label-6.png', topInk: '#65330e', bottomInk: '#65330e' },
+      { image: 'img/turntable/label-7.png', topInk: '#252c2d', bottomInk: '#252c2d' },
+      { image: 'img/turntable/label-8.png', topInk: '#b9b0a9', bottomInk: '#b9b0a9' },
+    ],
+    labelDiameterPx: 371,
     labelFont: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif',
-    labelDarkInk: '#5d5242',
-    labelLightInk: '#f8e1bc',
     labelPrintRadiusPx: 138,
     labelLineHeightEm: 1.12,
     labelCapHeightEm: 0.72,
     labelCompanyZonePx: [-134, -56],
     labelCompanySizesPx: [40, 14],
-    labelDetailsZonePx: [46, 140],
+    labelDetailsZonePx: [46, 112],
     labelTitleSizePx: 13,
     labelArtistSizePx: 11,
     labelSongSizePx: 8.5,
     labelSmallestPercent: 55,
     labelColumnGapPx: 8,
-    labelCatalogAtPx: [-72, 30],
+    labelCatalogAtPx: [0, -42],
     labelCatalogSizePx: 9,
-    labelRimRadiusPx: 161,
-    labelRimSizesPx: [9, 6],
-    labelRimArcDeg: 200,
-    labelRimLetterSpacingPx: 1.2,
+    labelCopyrightZonePx: [114, 126],
+    labelCopyrightSizesPx: [7, 5],
     sounds: {
       needleDrop: [{ file: 'audio/needle-drop.wav', volumePercent: 100, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 }],
       needleLift: [{ file: 'audio/needle-lift.wav', volumePercent: 141, playFromSeconds: 0, needleUpSeconds: 6.6 }],
@@ -539,7 +556,6 @@ class VinylSettingsChecker {
       debugLogMaxLines: whole('debugLogMaxLines', 10, 5000),
       turntableDeckImage: text('turntableDeckImage'),
       turntableRecordImage: text('turntableRecordImage'),
-      turntableLabelImage: text('turntableLabelImage'),
       turntableReflectionImage: text('turntableReflectionImage'),
       turntableArmImage: text('turntableArmImage'),
       turntableRecordAtPx: list('turntableRecordAtPx', 0, 5000, 2),
@@ -567,9 +583,9 @@ class VinylSettingsChecker {
       strobeRowDots: whole('strobeRowDots', 1, 10000),
       strobeFrozenDots: whole('strobeFrozenDots', 0, 100),
       strobeStreakDots: whole('strobeStreakDots', 1, 100),
+      turntableLabels: VinylSettingsChecker.checkTurntableLabels(raw.turntableLabels),
+      labelDiameterPx: num('labelDiameterPx', 10, 1103),
       labelFont: text('labelFont'),
-      labelDarkInk: color('labelDarkInk'),
-      labelLightInk: color('labelLightInk'),
       labelPrintRadiusPx: num('labelPrintRadiusPx', 10, 552),
       labelLineHeightEm: num('labelLineHeightEm', 0.1, 5),
       labelCapHeightEm: num('labelCapHeightEm', 0.1, 5),
@@ -583,10 +599,8 @@ class VinylSettingsChecker {
       labelColumnGapPx: num('labelColumnGapPx', 0, 100),
       labelCatalogAtPx: list('labelCatalogAtPx', -552, 552, 2),
       labelCatalogSizePx: num('labelCatalogSizePx', 1, 100),
-      labelRimRadiusPx: num('labelRimRadiusPx', 10, 552),
-      labelRimSizesPx: list('labelRimSizesPx', 1, 100, 2),
-      labelRimArcDeg: num('labelRimArcDeg', 10, 360),
-      labelRimLetterSpacingPx: num('labelRimLetterSpacingPx', 0, 20),
+      labelCopyrightZonePx: list('labelCopyrightZonePx', -552, 552, 2, true),
+      labelCopyrightSizesPx: list('labelCopyrightSizesPx', 1, 100, 2),
       sounds: VinylSettingsChecker.checkSounds(raw.sounds),
       messages: VinylSettingsChecker.checkMessages(raw.messages),
     });
@@ -607,6 +621,32 @@ class VinylSettingsChecker {
     }
     const list = good.length > 0 ? good : VinylSettingsChecker.DEFAULTS.greetings;
     return Object.freeze(list.map((g) => Object.freeze({ beforeHour: g.beforeHour, text: g.text })));
+  }
+
+  /**
+   * Check the blank labels: a list of {image, topInk, bottomInk}; bad entries are left out, with
+   * a warning; none left means the default labels.
+   *
+   * @param {*} labels
+   * @returns {ReadonlyArray<object>}
+   */
+  static checkTurntableLabels(labels) {
+    const list = Array.isArray(labels) ? labels : [];
+    const good = list.map((label, i) => {
+      const name = `Vinyl setting turntableLabels[${i}]`;
+      const entry = label && typeof label === 'object' ? label : {};
+      const checked = {
+        image: ValueCheck.text(entry.image, { name: `${name}.image`, fallback: null }),
+        topInk: ValueCheck.hexColor(entry.topInk, { name: `${name}.topInk`, fallback: null }),
+        bottomInk: ValueCheck.hexColor(entry.bottomInk, { name: `${name}.bottomInk`, fallback: null }),
+      };
+      return Object.values(checked).includes(null) ? null : Object.freeze(checked);
+    }).filter(Boolean);
+    if (good.length === 0) {
+      ValueCheck.reject('Vinyl setting turntableLabels has no usable labels', null, false);
+      return VinylSettingsChecker.DEFAULTS.turntableLabels;
+    }
+    return Object.freeze(good);
   }
 
   /**

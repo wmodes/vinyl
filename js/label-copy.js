@@ -12,7 +12,7 @@
 class LabelCopy {
   /**
    * @param {object} copy
-   * @param {string} copy.id The Spotify album ID; it seeds the catalog number.
+   * @param {string} copy.id The Spotify album ID.
    * @param {string} copy.title
    * @param {string} [copy.artist='']
    * @param {string} [copy.company=''] The record company (Spotify's album `label`).
@@ -82,18 +82,29 @@ class LabelCopy {
   }
 
   /**
+   * A number that stands for the album, from its artist and title (capitals ignored), so every
+   * edition of an album, whatever its Spotify ID, gets the same one. It picks the catalog number
+   * and the label the record is pressed with.
+   *
+   * @returns {number} A whole number from 0 to 2^32 - 1 (FNV-1a).
+   */
+  albumHash() {
+    let hash = 2166136261;
+    for (const ch of `${this.artist.toLowerCase()}\n${this.title.toLowerCase()}`) {
+      hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
+    }
+    return hash;
+  }
+
+  /**
    * A made-up catalog number: the record company's initials (LP when there is none) and four
-   * digits from the album's ID, so an album always gets the same one.
+   * digits from the album's hash, so an album always gets the same one.
    *
    * @returns {string}
    */
   catalogNumber() {
     const initials = this.company.split(/\s+/).filter(Boolean).map((w) => w[0].toUpperCase()).join('').slice(0, 3) || 'LP';
-    let hash = 2166136261;   // FNV-1a
-    for (const ch of this.id) {
-      hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619) >>> 0;
-    }
-    return `${initials} ${1000 + (hash % 9000)}`;
+    return `${initials} ${1000 + (this.albumHash() % 9000)}`;
   }
 
   /** @returns {string} The copyright line: ℗, the year and the record company, as known. */

@@ -2,7 +2,8 @@
  * TurntableView: the Turntable panel, the deck seen from above with the record on it.
  *
  * Before any album the platter is empty. With an album on the turntable, its record sits on
- * the platter with its label printed (LabelPrinter, from a LabelCopy read for the album), and
+ * the platter, pressed with the album's own label (LabelStock) and printed with its copy
+ * (LabelPrinter, from a LabelCopy read for the album), and
  * the platter turns while the album is under way (PlatterMotor). The platter's rim turns with
  * it, its strobe dots streaking into rings as it comes up to speed (PlatterRim). The light's
  * reflection stays still while the record turns under it, shimmering a little, broken up by the
@@ -20,12 +21,13 @@ class TurntableView {
    * @param {object} options
    * @param {HTMLElement} options.container Where the deck goes; the deck fits inside it.
    * @param {object} options.art The pictures and where they sit: deckImage, recordImage,
-   *   labelImage, reflectionImage, armImage, recordAtPx, reflectionAtPx, armHingeAtPx,
-   *   armHingeInImagePx (see js/config.js).
+   *   reflectionImage, armImage, recordAtPx, reflectionAtPx, armHingeAtPx, armHingeInImagePx,
+   *   labelDiameterPx (see js/config.js).
    * @param {object} options.shimmer The reflection's shimmer: squeezePx, axisDeg, stepEveryDeg.
    * @param {object} options.grooves For GrooveTexture: radiiPx, spacingPx, darkestPercent, arcDeg.
    * @param {PlatterMotor} options.motor
    * @param {PlatterRim} options.rim The platter's rim, made from the deck picture.
+   * @param {LabelStock} options.labelStock The blank labels; picks the album's.
    * @param {LabelPrinter} options.labelPrinter
    * @param {Turntable} options.turntable Whose album and status it shows.
    * @param {Function} options.readLabel Called with an Album; resolves to its LabelCopy.
@@ -35,7 +37,7 @@ class TurntableView {
    * @param {Function} [options.requestFrame] requestAnimationFrame, injectable.
    */
   constructor({
-    container, art, shimmer, grooves, motor, rim, labelPrinter, turntable, readLabel, makeCopy, fontsReady,
+    container, art, shimmer, grooves, motor, rim, labelStock, labelPrinter, turntable, readLabel, makeCopy, fontsReady,
     requestFrame = (fn) => requestAnimationFrame(fn),
   }) {
     this.container = container;
@@ -44,13 +46,15 @@ class TurntableView {
     this.grooves = grooves;
     this.motor = motor;
     this.rim = rim;
+    this.labelStock = labelStock;
     this.labelPrinter = labelPrinter;
     this.turntable = turntable;
     this.readLabel = readLabel;
     this.makeCopy = makeCopy;
     this.requestFrame = requestFrame;
     this.albumId = undefined;   // the album whose record is on the platter (null: none; unset until first shown)
-    this.copyToPrint = null;    // a label waiting for the panel to show
+    this.copyToPrint = null;    // a label's copy waiting for the panel to show
+    this.labelToPrint = null;   // and the label it is printed on
     this.fontsLoaded = false;
     this.lastTime = null;
     this.build();
@@ -87,7 +91,8 @@ class TurntableView {
     this.disc = make('div', 'tv-disc', this.stage);
     this.record = make('div', 'tv-record', this.disc);
     const recordImage = picture(A.recordImage, 'tv-record-image', this.record);
-    picture(A.labelImage, 'tv-label-image', this.record);
+    this.labelImage = make('img', 'tv-label-image', this.record);   // the album's label, once there is one
+    this.labelImage.alt = '';
     this.labelSvg = this.record.appendChild(doc.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     this.labelSvg.setAttribute('class', 'tv-label-print');
     this.reflection = picture(A.reflectionImage, 'tv-reflection', this.disc);
@@ -125,6 +130,10 @@ class TurntableView {
     this.labelSvg.setAttribute('width', size);
     this.labelSvg.setAttribute('height', size);
     this.labelSvg.setAttribute('viewBox', `${-half} ${-half} ${size} ${size}`);   // spindle at 0, 0
+    const diameter = this.art.labelDiameterPx;
+    Object.assign(this.labelImage.style, {
+      width: `${diameter}px`, height: `${diameter}px`, left: `${half - diameter / 2}px`, top: `${half - diameter / 2}px`,
+    });
     this.grooveCanvas.width = size;
     this.grooveCanvas.height = size;
     GrooveTexture.draw(this.grooveCanvas.getContext('2d'), { ...this.grooves, centerPx: half });
@@ -191,7 +200,7 @@ class TurntableView {
     this.albumId = id;
     this.disc.classList.toggle('tv-empty', !album);
     if (album) {
-      this.copyToPrint = this.makeCopy(album);
+      this.useCopy(this.makeCopy(album));
       this.readLabelFor(album);
     }
   }
@@ -207,11 +216,25 @@ class TurntableView {
     try {
       const copy = await this.readLabel(album);
       if (copy && album.id === this.albumId) {
-        this.copyToPrint = copy;
+        this.useCopy(copy);
       }
     } catch (err) {
       console.warn('TurntableView: the album\'s label could not be read; printing what is known.');
     }
+  }
+
+  /**
+   * Put the copy's label on the record now, and print the copy on it once the panel shows.
+   *
+   * @param {LabelCopy} copy
+   */
+  useCopy(copy) {
+    const label = this.labelStock.forCopy(copy);
+    if (this.labelImage.getAttribute('src') !== label.image) {
+      this.labelImage.src = label.image;
+    }
+    this.copyToPrint = copy;
+    this.labelToPrint = label;
   }
 
   /**
@@ -229,7 +252,7 @@ class TurntableView {
       this.rimTurning.style.transform = `rotate(${rim.turnDeg}deg)`;
       this.rimBlurred.style.opacity = String(rim.blur);
       if (this.copyToPrint && this.fontsLoaded) {
-        this.labelPrinter.print(this.labelSvg, this.copyToPrint);
+        this.labelPrinter.print(this.labelSvg, this.copyToPrint, this.labelToPrint);
         this.copyToPrint = null;
       }
       this.record.style.transform = `rotate(${angle}deg)`;

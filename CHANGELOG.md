@@ -39,8 +39,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `ValueCheck.numbers`: a set number of numbers in a range, such as a point or a span.
 - `img/turntable/`: the pictures the app uses, copied from `graphics/turntable/` and named in
   skewer-case.
+- Eight blank labels (`img/turntable/label-1.png` to `label-8.png`, from `graphics/labels/`).
+  Each album is pressed with one, picked by its artist and title, so every edition of an album
+  gets the same label (`LabelStock`). Setting `turntableLabels` lists them, each with its picture
+  and two inks sampled from its own printing: `topInk` above the label's middle band (record
+  company, catalog number) and `bottomInk` below it (title, artist, songs, copyright);
+  `labelDiameterPx` is the size the label is drawn on the record.
+  Mutation checks: one survivor, equivalent (LabelStock's check that a label is an object;
+  a label that isn't fails the image check anyway).
+- `LabelCopy.albumHash`: a number from the album's artist and title, capitals ignored.
+- `dev/label-sheet.html`, a testbench: one album printed on every label side by side.
 
 ### Changed
+- The label's copyright line is printed straight under the songs (`labelCopyrightZonePx`,
+  `labelCopyrightSizesPx`), clear of the fine print some labels have round the rim; the curved
+  rim line and its settings (`labelRim...`) are gone. The catalog number moved above the middle
+  band (`labelCatalogAtPx`) and the songs' zone ends higher (`labelDetailsZonePx`), so nothing
+  is printed over a label's own band. `turntableLabelImage`, `labelDarkInk` and `labelLightInk`
+  gave way to `turntableLabels`; `img/turntable/album-label-1.png` is no longer used.
+- The catalog number's four digits come from the album's artist and title, not its Spotify ID.
 - `img/` holds only artwork the app uses. The interface icons and logo, whose drawings
   `app.html` has inline, are in `img/ui/` (the logo as `spotify-vinyl-logo.svg`); three
   alternates the page doesn't use moved to `graphics/interface/`, with the design workarea.

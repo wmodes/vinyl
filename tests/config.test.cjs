@@ -57,6 +57,34 @@ test('numbers out of range take their defaults', (t) => {
   assert.equal(checked.progressRefreshMilliseconds, D.progressRefreshMilliseconds);
 });
 
+test('label settings out of range, or zones upside down, take their defaults', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS, labelDiameterPx: 1104, labelCopyrightZonePx: [126, 114], labelDetailsZonePx: [112, 46],
+  });
+  assert.equal(checked.labelDiameterPx, D.labelDiameterPx);
+  assert.deepEqual(checked.labelCopyrightZonePx, D.labelCopyrightZonePx);
+  assert.deepEqual(checked.labelDetailsZonePx, D.labelDetailsZonePx);
+  assert.equal(VinylSettingsChecker.check({ ...VINYL_SETTINGS, labelDiameterPx: 1103 }).labelDiameterPx, 1103);
+});
+
+test('bad labels are dropped, each with a warning naming it; none left means the defaults', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const good = { image: 'img/x.png', topInk: '#ffffff', bottomInk: '#000000' };
+  const some = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS,
+    turntableLabels: [good, { ...good, image: '' }, { ...good, topInk: 'red' }, { ...good, bottomInk: '#fff' }, null],
+  });
+  assert.deepEqual(some.turntableLabels, [good]);
+  assert.ok(Object.isFrozen(some.turntableLabels) && Object.isFrozen(some.turntableLabels[0]));
+  const named = warn.mock.calls.map((c) => c.arguments[0]).join(' | ');
+  for (const where of ['[1].image', '[2].topInk', '[3].bottomInk', '[4].image']) {
+    assert.ok(named.includes(`turntableLabels${where}`), where);
+  }
+  const none = VinylSettingsChecker.check({ ...VINYL_SETTINGS, turntableLabels: [] });
+  assert.deepEqual(none.turntableLabels, D.turntableLabels);
+});
+
 test('bad greetings are dropped with a warning; none left means the defaults', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const some = VinylSettingsChecker.check({

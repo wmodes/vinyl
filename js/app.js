@@ -7,7 +7,8 @@
  * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper) and past
  * searches (SearchKeeper), and the views (SearchBox, AlbumGrid, RecentsList, HomePanel,
  * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls, and TurntableView with its
- * PlatterMotor, PlatterRim and LabelPrinter), with OtherAlbumsFinder finding the home page's "Other albums".
+ * PlatterMotor, PlatterRim, LabelStock and LabelPrinter), with OtherAlbumsFinder finding the
+ * home page's "Other albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -272,13 +273,13 @@ class VinylApp {
       art: {
         deckImage: c.turntableDeckImage,
         recordImage: c.turntableRecordImage,
-        labelImage: c.turntableLabelImage,
         reflectionImage: c.turntableReflectionImage,
         armImage: c.turntableArmImage,
         recordAtPx: c.turntableRecordAtPx,
         reflectionAtPx: c.turntableReflectionAtPx,
         armHingeAtPx: c.turntableArmHingeAtPx,
         armHingeInImagePx: c.turntableArmHingeInImagePx,
+        labelDiameterPx: c.labelDiameterPx,
       },
       shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
       grooves: { radiiPx: c.grooveRadiiPx, spacingPx: c.grooveSpacingPx, darkestPercent: c.grooveDarkestPercent, arcDeg: c.grooveArcDeg },
@@ -298,11 +299,10 @@ class VinylApp {
           streakDots: c.strobeStreakDots,
         },
       }),
+      labelStock: new LabelStock({ labels: c.turntableLabels }),
       labelPrinter: new LabelPrinter({
         layout: {
           font: c.labelFont,
-          darkInk: c.labelDarkInk,
-          lightInk: c.labelLightInk,
           printRadiusPx: c.labelPrintRadiusPx,
           lineHeightEm: c.labelLineHeightEm,
           capHeightEm: c.labelCapHeightEm,
@@ -316,10 +316,8 @@ class VinylApp {
           columnGapPx: c.labelColumnGapPx,
           catalogAtPx: c.labelCatalogAtPx,
           catalogSizePx: c.labelCatalogSizePx,
-          rimRadiusPx: c.labelRimRadiusPx,
-          rimSizesPx: c.labelRimSizesPx,
-          rimArcDeg: c.labelRimArcDeg,
-          rimLetterSpacingPx: c.labelRimLetterSpacingPx,
+          copyrightZonePx: c.labelCopyrightZonePx,
+          copyrightSizesPx: c.labelCopyrightSizesPx,
         },
       }),
       turntable: this.turntable,

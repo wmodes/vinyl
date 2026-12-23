@@ -56,8 +56,8 @@ for the album and put back after.
   past searches (kept by `SearchKeeper`) or a search's results; `Album` is one album.
 - The Turntable panel: `TurntableView` draws the deck from above, with the album's record on
   the platter; `PlatterMotor` turns the platter, `PlatterRim` streaks its strobe dots as it
-  spins, `GrooveTexture` draws the grooves, and `LabelPrinter` prints the album's `LabelCopy`
-  on the record's label.
+  spins, `GrooveTexture` draws the grooves, `LabelStock` picks the album's blank label, and
+  `LabelPrinter` prints the album's `LabelCopy` on it.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: the artwork the app uses: the interface icons and logo
   in `img/ui/` (their drawings are inline in `app.html`), the turntable's pictures in
@@ -77,6 +77,11 @@ runs the tests, one file per class (Node 22 or later; no dependencies). To try t
 locally, serve the folder on the loopback address and open http://127.0.0.1:8000/ :
 
     python3 -m http.server 8000 --bind 127.0.0.1
+
+Testbenches in `dev/`, built on the app's own settings and classes (served the same way):
+
+- `dev/label-sheet.html`: one album printed on every blank label side by side, to check the
+  labels' inks and the label layout settings. Choose the album and the zoom from the menus.
 
 ## Credits
 

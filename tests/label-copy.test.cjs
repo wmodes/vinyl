@@ -77,12 +77,24 @@ test('side A: the songs whose middle is in the first half of the running time', 
 
 test('the catalog number: company initials and four digits that stay the same for an album', () => {
   const copy = LabelCopy.fromSpotify(SPOTIFY, ALBUM);
-  assert.match(copy.catalogNumber(), /^RR \d{4}$/);
+  assert.equal(copy.catalogNumber(), 'RR 1389');   // Joni Mitchell, Blue
   assert.equal(copy.catalogNumber(), LabelCopy.fromSpotify(SPOTIFY, ALBUM).catalogNumber());
-  const other = LabelCopy.fromSpotify(SPOTIFY, new Album({ id: '0000000000000000000000', name: 'x' }));
-  assert.notEqual(other.catalogNumber(), copy.catalogNumber());
+  const otherEdition = LabelCopy.fromSpotify(SPOTIFY, new Album({ id: '0000000000000000000000', name: 'x' }));
+  assert.equal(otherEdition.catalogNumber(), copy.catalogNumber());
+  const otherAlbum = LabelCopy.fromSpotify({ ...SPOTIFY, name: 'Court and Spark' }, ALBUM);
+  assert.notEqual(otherAlbum.catalogNumber(), copy.catalogNumber());
   assert.match(new LabelCopy({ id: 'a', title: 'x' }).catalogNumber(), /^LP \d{4}$/);
   assert.match(new LabelCopy({ id: 'a', title: 'x', company: 'Strata East Records Inc' }).catalogNumber(), /^SER \d{4}$/);
+});
+
+test('the album hash: from artist and title, capitals ignored, the same for every edition', () => {
+  const hash = (fields) => new LabelCopy({ id: 'a', ...fields }).albumHash();
+  assert.equal(hash({ artist: 'Joni Mitchell', title: 'Blue' }), 1294497389);
+  assert.equal(hash({ artist: 'JONI MITCHELL', title: ' blue ' }), hash({ artist: 'Joni Mitchell', title: 'Blue' }));
+  assert.equal(new LabelCopy({ id: 'b', artist: 'Joni Mitchell', title: 'Blue' }).albumHash(), hash({ artist: 'Joni Mitchell', title: 'Blue' }));
+  assert.notEqual(hash({ artist: 'Blue', title: 'Joni Mitchell' }), hash({ artist: 'Joni Mitchell', title: 'Blue' }));
+  assert.notEqual(hash({ artist: 'Joni Mitchell', title: 'Hejira' }), hash({ artist: 'Joni Mitchell', title: 'Blue' }));
+  assert.equal(hash({ title: 'x' }), hash({ artist: '', title: 'X' }));
 });
 
 test('the copyright line names what is known', () => {

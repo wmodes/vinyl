@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Label sheet</title>
+<!--
+  Label sheet: one album printed on every blank label, side by side, to check the inks and the
+  layout. Uses the app's own settings and classes (js/config.js, LabelCopy, LabelStock,
+  LabelPrinter), so a change to them shows here on reload. Pick the album to print from the menu.
+  Open http://127.0.0.1:8000/dev/label-sheet.html with the repo served from its root.
+-->
+<style>
+  body { margin: 16px; background: #2a2a2a; color: #ddd; font: 14px system-ui, sans-serif; }
+  .sheet { display: flex; flex-wrap: wrap; gap: 16px; }
+  .cell { position: relative; overflow: hidden; border-radius: 50%; background: #111; }
+  .cell img, .cell svg { position: absolute; }
+  .name { text-align: center; margin-top: 4px; }
+  figure { margin: 0; }
+</style>
+</head>
+<body>
+<p>
+  Album: <select id="album"></select>
+  &nbsp; Shown at <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option></select>×
+  the app's record pixels.
+</p>
+<div class="sheet" id="sheet"></div>
+
+<script src="../js/value-check.js"></script>
+<script src="../js/config.js"></script>
+<script src="../js/label-copy.js"></script>
+<script src="../js/label-stock.js"></script>
+<script src="../js/label-printer.js"></script>
+<script>
+  const C = VINYL_CONFIG;
+  const RECORD_PX = 1103;       // the record picture's size; the spindle is its middle
+  const SHOWN_PX = 420;         // how much of the record each cell shows, around the spindle
+
+  // Albums to print: a short and a long track list, a long company name, and none at all.
+  const song = (name, seconds) => ({ name, seconds });
+  const ALBUMS = {
+    'Blue (Reprise Records)': new LabelCopy({
+      id: 'a', title: 'Blue', artist: 'Joni Mitchell', company: 'Reprise Records', year: '1971',
+      songs: [song('All I Want', 214), song('My Old Man', 214), song('Little Green', 207), song('Carey', 182),
+        song('Blue', 184), song('California', 231), song('This Flight Tonight', 171), song('River', 244),
+        song('A Case of You', 262), song('The Last Time I Saw Richard', 255)],
+    }),
+    'Rain Dogs (long list)': new LabelCopy({
+      id: 'b', title: 'Rain Dogs', artist: 'Tom Waits', company: 'Island Records', year: '1985',
+      songs: ['Singapore', 'Clap Hands', 'Cemetery Polka', 'Jockey Full of Bourbon', 'Tango Till They\'re Sore',
+        'Big Black Mariah', 'Diamonds & Gold', 'Hang Down Your Head', 'Time', 'Rain Dogs', 'Midtown',
+        '9th & Hennepin', 'Gun Street Girl', 'Union Square', 'Blind Love', 'Walking Spanish', 'Downtown Train',
+        'Bride of Rain Dog', 'Anywhere I Lay My Head'].map((n) => song(n, 180)),
+    }),
+    'Long company name': new LabelCopy({
+      id: 'c', title: 'The Shape of Jazz to Come', artist: 'Ornette Coleman', company: 'Atlantic Recording Corporation',
+      year: '1959', songs: [song('Lonely Woman', 300), song('Eventually', 263), song('Peace', 545), song('Focus on Sanity', 412),
+        song('Congeniality', 408), song('Chronology', 361)],
+    }),
+    'No company, no songs': new LabelCopy({ id: 'd', title: 'Untitled', artist: 'Unknown' }),
+  };
+
+  const stock = new LabelStock({ labels: C.turntableLabels });
+  const printer = new LabelPrinter({
+    layout: {
+      font: C.labelFont, printRadiusPx: C.labelPrintRadiusPx, lineHeightEm: C.labelLineHeightEm,
+      capHeightEm: C.labelCapHeightEm, companyZonePx: C.labelCompanyZonePx, companySizesPx: C.labelCompanySizesPx,
+      detailsZonePx: C.labelDetailsZonePx, titleSizePx: C.labelTitleSizePx, artistSizePx: C.labelArtistSizePx,
+      songSizePx: C.labelSongSizePx, smallestPercent: C.labelSmallestPercent, columnGapPx: C.labelColumnGapPx,
+      catalogAtPx: C.labelCatalogAtPx, catalogSizePx: C.labelCatalogSizePx,
+      copyrightZonePx: C.labelCopyrightZonePx, copyrightSizesPx: C.labelCopyrightSizesPx,
+    },
+  });
+
+  const albumMenu = document.getElementById('album');
+  const zoomMenu = document.getElementById('zoom');
+  albumMenu.innerHTML = Object.keys(ALBUMS).map((name) => `<option>${name}</option>`).join('');
+
+  // One cell per label: the middle of the record, the label at its size on the spindle, and the
+  // album printed on it, all in record pixels, scaled together.
+  function draw() {
+    const copy = ALBUMS[albumMenu.value];
+    const zoom = Number(zoomMenu.value);
+    const sheet = document.getElementById('sheet');
+    sheet.replaceChildren();
+    const d = C.labelDiameterPx;
+    stock.labels.forEach((label, i) => {
+      const figure = sheet.appendChild(document.createElement('figure'));
+      const cell = figure.appendChild(document.createElement('div'));
+      cell.className = 'cell';
+      cell.style.width = cell.style.height = `${SHOWN_PX * zoom}px`;
+      const inner = cell.appendChild(document.createElement('div'));
+      Object.assign(inner.style, {
+        position: 'absolute', width: `${SHOWN_PX}px`, height: `${SHOWN_PX}px`,
+        transform: `scale(${zoom})`, transformOrigin: '0 0',
+      });
+      const offset = SHOWN_PX / 2 - RECORD_PX / 2;   // the record's corner, so its middle is the cell's
+      const record = inner.appendChild(document.createElement('img'));
+      record.src = `../${C.turntableRecordImage}`;
+      Object.assign(record.style, { left: `${offset}px`, top: `${offset}px`, width: `${RECORD_PX}px` });
+      const img = inner.appendChild(document.createElement('img'));
+      img.src = `../${label.image}`;
+      Object.assign(img.style, { left: `${SHOWN_PX / 2 - d / 2}px`, top: `${SHOWN_PX / 2 - d / 2}px`, width: `${d}px`, height: `${d}px` });
+      const svg = inner.appendChild(document.createElementNS('http://www.w3.org/2000/svg', 'svg'));
+      svg.setAttribute('width', SHOWN_PX);
+      svg.setAttribute('height', SHOWN_PX);
+      svg.setAttribute('viewBox', `${-SHOWN_PX / 2} ${-SHOWN_PX / 2} ${SHOWN_PX} ${SHOWN_PX}`);
+      svg.style.left = svg.style.top = '0';
+      printer.print(svg, copy, label);
+      const name = figure.appendChild(document.createElement('figcaption'));
+      name.className = 'name';
+      const picked = stock.forCopy(copy) === label ? ' · this album\'s label' : '';
+      name.textContent = `${label.image.split('/').pop()}${picked}`;
+    });
+  }
+  albumMenu.onchange = draw;
+  zoomMenu.onchange = draw;
+  document.fonts.ready.then(draw);
+</script>
+</body>
+</html>
