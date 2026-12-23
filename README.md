@@ -59,8 +59,9 @@ for the album and put back after.
   spins, `GrooveTexture` draws the grooves, and `LabelPrinter` prints the album's `LabelCopy`
   on the record's label.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
-  were made from, and unused ones. `img/`: the artwork the app uses (the turntable's pictures
-  are in `img/turntable/`). `graphics/`: the design workarea (Illustrator and Photoshop files,
+  were made from, and unused ones. `img/`: the artwork the app uses: the interface icons and logo
+  in `img/ui/` (their drawings are inline in `app.html`), the turntable's pictures in
+  `img/turntable/`. `graphics/`: the design workarea (Illustrator and Photoshop files,
   working copies and sources); the app never loads from it, and what it uses is copied to `img/`.
 
 Add `?debug` to the player's address (`app.html?debug`) for a log panel on the right: what the

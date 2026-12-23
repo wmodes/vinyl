@@ -41,8 +41,9 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   skewer-case.
 
 ### Changed
-- `img/` holds only artwork the app uses. The unused icons and logo (the page draws its icons
-  inline) moved to `graphics/interface/`, with the design workarea.
+- `img/` holds only artwork the app uses. The interface icons and logo, whose drawings
+  `app.html` has inline, are in `img/ui/` (the logo as `spotify-vinyl-logo.svg`); three
+  alternates the page doesn't use moved to `graphics/interface/`, with the design workarea.
 
 ## [v1.3] - 2026-12-22
 
