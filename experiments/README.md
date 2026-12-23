@@ -1,7 +1,7 @@
 # Experiments
 
-Standalone test pages, kept as snapshots. They load the app's real `js/config.js` and
-`js/spotify-authenticator.js`, but nothing in the app loads them.
+Standalone test pages, kept as snapshots. Nothing in the app loads them. The ones that talk to
+Spotify load the app's real `js/config.js` and `js/spotify-authenticator.js`.
 
 ## playback-sdk.html: the Spotify Web Playback SDK
 
@@ -38,3 +38,39 @@ Needs Spotify Premium. Signing in here replaces the app's stored sign-in on the 
 
 The experiment's own settings (scopes, connect timeout, polling interval, volume and seek steps,
 how early to stop before the album's end) are at the top of `playback-sdk.js`.
+
+## turntable-layers.html: the Turntable view graphics
+
+Stacks the graphics in `graphics/turntable/` (deck, record, label, reflection, tone arm) to see
+whether they fit and move convincingly before the Turntable view is built:
+
+- The record and its label spin together at 33⅓ rpm around the spindle hole. "start" / "stop"
+  runs the motor: the record reaches speed in about half a second and coasts to a stop in about 1.
+- The reflection stays with the light and steps through three frames, 1 2 3 2 1 2 3 …, one
+  frame per 10° the record turns, so it slows and stops with the record. The frames are one
+  image, `album reflection.png`, squeezed by 0, 4 and 8 pixels across the line through both
+  highlights (35° from level); the page does this itself, so the image is resampled only once.
+  (A small wiggle of the reflection is in the code but turned off.)
+- A groove texture turns with the record over the reflection: fine rings, each a run of arcs
+  that darken the light by a random amount. Multiplied over the record, it vanishes on the black
+  vinyl and shows only where the reflection is, so the highlight stays still while the grooves
+  run through it. It is drawn once, at random, when the page loads.
+- The tone arm turns on its hinge: 0° at rest, about 20° at the first groove, about 43° at the
+  last. A lifted arm looks a little larger, with its shadow further away.
+- "play 30 s demo" plays a side as the app will: the motor starts; the arm lifts, swings over
+  the first groove, waits, and lowers. The needle-drop sound starts as it lowers, so its thump
+  (0.4 s into the sound) comes as the needle lands, and its crackle follows. The needle tracks
+  across the side in 30 seconds, rides the run-out while the needle-lift sound plays, lifts as
+  that sound lifts, and swings home.
+- "lift" / "lower" is pause and resume. Lift raises the needle exactly where it is and the side
+  stops (the line at the top says "paused"); lower sets it down there and the side plays on.
+  Move the lifted arm with the slider first and lowering plays from where it lands: a seek.
+  There is no music in the page, so the line at the top stands in for it. Lowering has no sound
+  effect yet.
+- With the needle down, the slider moves the needle within the side; otherwise it moves the arm.
+  "arm to rest" lifts the arm, swings it home and lowers it onto the rest.
+
+Serve the repo folder and open http://127.0.0.1:8000/experiments/turntable-layers.html. No
+sign-in needed. The needle sounds and their timings come from the app's `js/config.js`
+(`sounds.needleDrop`, `sounds.needleLift`); the positions, angles and arm timings are at the top
+of the page's style and script.

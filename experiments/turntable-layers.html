@@ -1,0 +1,299 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Experiment: Turntable view layers</title>
+<!--
+  A standalone test page, not part of the app: do the turntable graphics stack, spin and track
+  convincingly? See experiments/README.md.
+-->
+
+<style>
+  body { margin: 0; background: #121212; color: #fff; font: 14px system-ui, sans-serif; overflow: hidden; }
+  .controls { position: fixed; top: 12px; left: 12px; z-index: 2; display: flex; gap: 16px; align-items: center;
+              background: rgba(0,0,0,.6); padding: 8px 12px; border-radius: 8px; }
+  .stage { position: absolute; left: 50%; top: 50%; width: 1624px; height: 1264px; transform-origin: 0 0; }
+  .stage img, .stage .record, .stage canvas { position: absolute; }
+  /* Record: blank + label turn together around the spindle hole (552, 552). */
+  .record { left: 86px; top: 73px; width: 1103px; height: 1103px; transform-origin: 552px 552px; }
+  .record img { left: 0; top: 0; }
+  /* Groove texture: fine rings that turn with the record and darken whatever light falls on
+     them. Multiplied, they vanish on black vinyl and show only in the reflection. */
+  .grooves { left: 86px; top: 73px; transform-origin: 552px 552px; mix-blend-mode: multiply; pointer-events: none; }
+  /* Reflection stays with the light; it shimmers as the record turns under it. */
+  .reflection { left: 87.5px; top: 74.5px; transform-origin: 550.5px 550.5px; }
+  /* Arm hinge at (198, 190) in the arm image, placed on the base at (1394, 297). Lifting it
+     brings it toward the viewer: a touch larger, with its shadow falling further away. */
+  .arm { left: 1196px; top: 107px; transform-origin: 198px 190px;
+         filter: drop-shadow(4px 6px 3px rgba(0,0,0,.35)); }
+  .arm.lifted { filter: drop-shadow(16px 22px 10px rgba(0,0,0,.3)); }
+</style>
+</head>
+<body>
+<div class="controls">
+  <button id="motor">start</button>
+  <button id="lift">lift</button>
+  <button id="rest">arm to rest</button>
+  <label>album progress <input type="range" id="progress" min="0" max="100" value="0"></label>
+  <button id="play">play 30 s demo</button>
+  <span id="status"></span>
+</div>
+<div class="stage" id="stage">
+  <img src="../graphics/turntable/turntable%20upscale.png" alt="">
+  <div class="record" id="record">
+    <img src="../graphics/turntable/album%20blank.png" alt="">
+    <img src="../graphics/turntable/album%20label%201.png" alt="">
+  </div>
+  <img class="reflection" id="reflection" src="../graphics/turntable/album%20reflection.png" alt="">
+  <canvas class="grooves" id="grooves" width="1103" height="1103"></canvas>
+  <img class="arm" id="arm" src="../graphics/turntable/tone%20arm%20upscale.png" alt="">
+</div>
+<!-- The app's real settings, for the needle sounds and their timings. -->
+<script src="../js/value-check.js"></script>
+<script src="../js/config.js"></script>
+<script>
+  const stage = document.getElementById('stage');
+  const arm = document.getElementById('arm');
+  const progress = document.getElementById('progress');
+  const record = document.getElementById('record');
+  const reflection = document.getElementById('reflection');
+  const motorButton = document.getElementById('motor');
+  const liftButton = document.getElementById('lift');
+  const statusLine = document.getElementById('status');
+
+  const FIRST_GROOVE_DEG = 20.4, LAST_GROOVE_DEG = 43.2;
+  const FULL_SPEED_DEG_PER_SECOND = 360 / 1.8;  // 33 1/3 rpm
+  const SPIN_UP_SECONDS = 0.5;                  // motor brings the platter to speed
+  const SPIN_DOWN_SECONDS = 1.0;                // platter coasts to a stop
+  const WIGGLE_DEG = 0;                         // reflection's tilt each way (off for now; was 0.1)
+  const WIGGLES_PER_TURN = 9;                   // warps passing under the light
+  const REFLECTION_FRAME_EVERY_DEG = 10;        // record turn per reflection frame
+  // Frames 1 2 3 2, then again from 1. Each frame is the one reflection image squeezed across
+  // the line through both highlights (35° from level) by this many pixels, drawn in one step
+  // so the image is only resampled once.
+  const REFLECTION_SQUEEZE_PX = [0, 4, 8, 4];
+  const REFLECTION_AXIS_DEG = 35;
+  const REFLECTION_SIZE_PX = 1103;
+  // Groove texture under the reflection: each ring is a run of arcs of random brightness.
+  const GROOVES_INNER_RADIUS_PX = 192;           // just outside the label
+  const GROOVES_OUTER_RADIUS_PX = 549;           // the record's edge
+  const GROOVE_SPACING_PX = 1.5;                 // ring to ring
+  const GROOVE_DARKEST_PERCENT = 35;             // most a ring darkens the light (subtlety)
+  const GROOVE_ARC_DEG = [3, 25];                // shortest and longest run of one brightness
+  const grooves = document.getElementById('grooves');
+  const LIFTED_SCALE = 1.02;                    // how much nearer a lifted arm looks
+  const LIFT_SECONDS = 0.4;                     // cue lever raising the arm
+  const LOWER_SECONDS = 1.0;                    // damped cue lever setting the needle down
+  const SWING_SECONDS = 1.2;                    // moving the lifted arm across
+  const AFTER_LIFT_PAUSE_SECONDS = 0.4;         // arm hangs in the air before swinging home
+  const OVER_GROOVE_PAUSE_SECONDS = 0.8;        // arm hangs over the first groove before lowering
+  const DROP_LANDS_SECONDS = 0.4;               // the needle's loudest thump in the drop sound
+  const SIDE_SECONDS = 30;                      // the demo's sped-up side
+
+  // The needle sounds and their timings come from the app's own settings.
+  const DROP = VINYL_CONFIG.sounds.needleDrop[0];   // the needle lands at DROP_LANDS_SECONDS
+  const LIFT = VINYL_CONFIG.sounds.needleLift[0];   // the needle leaves at needleUpSeconds
+
+  let spinning = false, speed = 0, angle = 0, lastTime = null;
+  let armDeg = 0, armLifted = false;
+  let run = 0;  // bumped to cancel a running sequence (cueing, run-out, return)
+  // The side being played. Its position only moves while the needle is on the record, at the
+  // record's speed, so lifting the needle pauses it and lowering resumes it.
+  let sideActive = false, sidePosition = 0, needleOnRecord = false, sideEnding = false;
+  let nowPlaying = null;  // the needle sound playing, stopped when the needle lifts
+
+  // Draws the groove texture once: white (no change) with darker arcs, centered on the spindle.
+  function drawGrooves() {
+    const g = grooves.getContext('2d');
+    const center = 552;
+    g.lineWidth = GROOVE_SPACING_PX;
+    for (let r = GROOVES_INNER_RADIUS_PX; r <= GROOVES_OUTER_RADIUS_PX; r += GROOVE_SPACING_PX) {
+      let start = Math.random() * 2 * Math.PI;
+      const end = start + 2 * Math.PI;
+      while (start < end) {
+        const span = (GROOVE_ARC_DEG[0] + Math.random() * (GROOVE_ARC_DEG[1] - GROOVE_ARC_DEG[0])) * Math.PI / 180;
+        const light = Math.round(255 * (1 - GROOVE_DARKEST_PERCENT / 100 * Math.random()));
+        g.strokeStyle = `rgb(${light},${light},${light})`;
+        g.beginPath();
+        g.arc(center, center, r, start, Math.min(start + span, end));
+        g.stroke();
+        start += span;
+      }
+    }
+  }
+  drawGrooves();
+
+  // The platter speeds up and slows down at a steady rate, like a motor and then friction.
+  // The reflection's wiggle and frames follow the record's angle, so they slow and stop with it.
+  function frame(time) {
+    const seconds = lastTime === null ? 0 : (time - lastTime) / 1000;
+    lastTime = time;
+    const rate = FULL_SPEED_DEG_PER_SECOND / (spinning ? SPIN_UP_SECONDS : SPIN_DOWN_SECONDS);
+    const target = spinning ? FULL_SPEED_DEG_PER_SECOND : 0;
+    speed += Math.sign(target - speed) * Math.min(Math.abs(target - speed), rate * seconds);
+    angle = (angle + speed * seconds) % 360;
+    record.style.transform = `rotate(${angle}deg)`;
+    grooves.style.transform = `rotate(${angle}deg)`;
+    const wiggle = WIGGLE_DEG * Math.sin(angle * WIGGLES_PER_TURN * Math.PI / 180);
+    const step = Math.floor(angle / REFLECTION_FRAME_EVERY_DEG) % REFLECTION_SQUEEZE_PX.length;
+    const squeeze = 1 - REFLECTION_SQUEEZE_PX[step] / REFLECTION_SIZE_PX;
+    reflection.style.transform = `rotate(${wiggle}deg) rotate(${-REFLECTION_AXIS_DEG}deg) ` +
+      `scaleY(${squeeze}) rotate(${REFLECTION_AXIS_DEG}deg)`;
+    if (sideActive && needleOnRecord && !sideEnding) {
+      sidePosition = Math.min(SIDE_SECONDS, sidePosition + seconds * speed / FULL_SPEED_DEG_PER_SECOND);
+      placeArm(grooveDeg(100 * sidePosition / SIDE_SECONDS));
+      progress.value = 100 * sidePosition / SIDE_SECONDS;
+      if (sidePosition >= SIDE_SECONDS) endSide();
+    }
+    showStatus();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  function fit() {
+    const scale = Math.min(innerWidth / 1624, innerHeight / 1264);
+    stage.style.transform = `scale(${scale}) translate(-812px, -632px)`;
+  }
+  function setMotor(on) {
+    spinning = on;
+    motorButton.textContent = on ? 'stop' : 'start';
+  }
+  // Moves the arm to an angle and/or raises or lowers it, over the given time.
+  function setArm({ deg = armDeg, lifted = armLifted, seconds, easing = 'ease-in-out' }) {
+    armDeg = deg; armLifted = lifted;
+    arm.style.transition = `transform ${seconds}s ${easing}, filter ${seconds}s ${easing}`;
+    arm.style.transform = `rotate(${deg}deg) scale(${lifted ? LIFTED_SCALE : 1})`;
+    arm.classList.toggle('lifted', lifted);
+    liftButton.textContent = lifted ? 'lower' : 'lift';
+  }
+  // Puts the arm at an angle at once: the needle following the groove, frame by frame.
+  function placeArm(deg) {
+    armDeg = deg;
+    arm.style.transition = 'none';
+    arm.style.transform = `rotate(${deg}deg) scale(${armLifted ? LIFTED_SCALE : 1})`;
+  }
+  // The arm's angle as drawn right now, even halfway through a swing.
+  function drawnArmDeg() {
+    const m = getComputedStyle(arm).transform;
+    if (!m || m === 'none') return 0;
+    const [a, b] = m.slice(m.indexOf('(') + 1).split(',').map(Number);
+    return Math.atan2(b, a) * 180 / Math.PI;
+  }
+  const grooveDeg = (pct) => FIRST_GROOVE_DEG + (LAST_GROOVE_DEG - FIRST_GROOVE_DEG) * pct / 100;
+  const groovePct = (deg) => 100 * (deg - FIRST_GROOVE_DEG) / (LAST_GROOVE_DEG - FIRST_GROOVE_DEG);
+  const overRecord = (deg) => deg >= FIRST_GROOVE_DEG - 0.5 && deg <= LAST_GROOVE_DEG + 0.5;
+  function stopSound() { if (nowPlaying) { nowPlaying.pause(); nowPlaying = null; } }
+  function clock(seconds) {
+    const s = Math.floor(seconds);
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  }
+  function showStatus() {
+    let state = 'no side playing';
+    if (sideActive) {
+      const where = `side ${clock(sidePosition)} / ${clock(SIDE_SECONDS)}`;
+      if (sideEnding) state = `${where} · run-out`;
+      else if (needleOnRecord) state = `${where} · ${speed > 0 ? 'playing' : 'needle down, platter stopped'}`;
+      else state = `${where} · paused (needle up)`;
+    }
+    if (statusLine.textContent !== state) statusLine.textContent = state;
+  }
+  const pause = (seconds) => new Promise((done) => setTimeout(done, seconds * 1000));
+  function sound(variant) {
+    const audio = new Audio('../' + variant.file);
+    audio.volume = Math.min(1, variant.volumePercent / 100);
+    audio.currentTime = variant.playFromSeconds || 0;
+    return audio;
+  }
+  // Waits until the given second of a playing sound, by the clock since it started.
+  function untilSecond(startedAt, second) {
+    return pause(Math.max(0, second - (performance.now() - startedAt) / 1000));
+  }
+
+  // One side, as the app will play it: the arm cues over the first groove, waits, and sets down;
+  // the drop sound starts so its thump comes as the needle lands, and its crackle follows.
+  // At the end the needle rides the run-out until the lift sound lifts it.
+  async function playSide() {
+    const mine = ++run;
+    const live = () => mine === run;
+    stopSound();
+    needleOnRecord = false; sideActive = false; sideEnding = false;
+    setMotor(true);
+    if (!armLifted) { setArm({ lifted: true, seconds: LIFT_SECONDS }); await pause(LIFT_SECONDS); }
+    if (!live()) return;
+    setArm({ deg: grooveDeg(0), seconds: SWING_SECONDS });
+    await pause(SWING_SECONDS + OVER_GROOVE_PAUSE_SECONDS);
+    if (!live()) return;
+    setArm({ lifted: false, seconds: LOWER_SECONDS, easing: 'ease-out' });
+    await pause(Math.max(0, LOWER_SECONDS - DROP_LANDS_SECONDS));
+    if (!live()) return;
+    nowPlaying = sound(DROP);
+    nowPlaying.play().catch(() => {});
+    await pause(Math.min(LOWER_SECONDS, DROP_LANDS_SECONDS));
+    if (!live()) return;
+    sidePosition = 0; sideActive = true; needleOnRecord = true;   // the frame loop tracks from here
+  }
+
+  // The end of the side: the needle rides the run-out until the lift sound lifts it.
+  async function endSide() {
+    const mine = ++run;
+    const live = () => mine === run;
+    sideEnding = true;
+    stopSound();
+    nowPlaying = sound(LIFT);
+    await nowPlaying.play().catch(() => {});
+    const liftStartedAt = performance.now();
+    await untilSecond(liftStartedAt, LIFT.needleUpSeconds);
+    if (!live()) return;
+    needleOnRecord = false; sideActive = false; sideEnding = false;
+    setArm({ lifted: true, seconds: LIFT_SECONDS });
+    await pause(LIFT_SECONDS + AFTER_LIFT_PAUSE_SECONDS);
+    if (!live()) return;
+    returnToRest(mine);
+  }
+
+  // Swings the lifted arm home and lowers it onto the rest.
+  async function returnToRest(mine) {
+    const live = () => mine === run;
+    setArm({ deg: 0, seconds: SWING_SECONDS });
+    await pause(SWING_SECONDS);
+    if (!live()) return;
+    setArm({ lifted: false, seconds: LOWER_SECONDS, easing: 'ease-out' });
+  }
+
+  // Pause: the cue lever lifts the needle exactly where it is, and the music stops.
+  function liftHere() {
+    run++;
+    needleOnRecord = false; sideEnding = false;
+    stopSound();
+    setArm({ deg: drawnArmDeg(), lifted: true, seconds: LIFT_SECONDS });
+  }
+  // Resume: the needle comes down where the arm is. Over the record, the side plays on from the
+  // groove it lands in, so moving the lifted arm first is a seek. (No sound effect for now.)
+  async function lowerHere() {
+    const mine = ++run;
+    const deg = drawnArmDeg();
+    setArm({ deg, lifted: false, seconds: LOWER_SECONDS, easing: 'ease-out' });
+    await pause(LOWER_SECONDS);
+    if (mine !== run || !overRecord(deg)) return;
+    sidePosition = Math.max(0, Math.min(SIDE_SECONDS, SIDE_SECONDS * groovePct(deg) / 100));
+    sideActive = true; needleOnRecord = true;
+  }
+
+  addEventListener('resize', fit); fit();
+  motorButton.onclick = () => setMotor(!spinning);
+  liftButton.onclick = () => (armLifted ? lowerHere() : liftHere());
+  document.getElementById('rest').onclick = async () => {
+    if (!armLifted) { liftHere(); await pause(LIFT_SECONDS); }
+    sideActive = false;
+    returnToRest(++run);
+  };
+  // With the needle down the slider moves the needle within the side; otherwise it moves the arm.
+  progress.oninput = () => {
+    if (needleOnRecord && !sideEnding) { sidePosition = SIDE_SECONDS * progress.value / 100; return; }
+    run++;
+    setArm({ deg: grooveDeg(+progress.value), seconds: 0.3 });
+  };
+  document.getElementById('play').onclick = playSide;
+</script>
+</body>
+</html>

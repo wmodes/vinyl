@@ -1,3 +1,5 @@
 # Never commit these: CLAUDE.md is local notes; .DS_Store is macOS clutter.
 CLAUDE.md
 .DS_Store
+# Photoshop working files stay local; the exported PNGs are what the pages use.
+*.psd
