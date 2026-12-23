@@ -40,6 +40,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `img/turntable/`: the pictures the app uses, copied from `graphics/turntable/` and named in
   skewer-case.
 
+### Changed
+- `img/` holds only artwork the app uses. The unused icons and logo (the page draws its icons
+  inline) moved to `graphics/interface/`, with the design workarea.
+
 ## [v1.3] - 2026-12-22
 
 ### Added
