@@ -54,9 +54,14 @@ for the album and put back after.
   `RecordKeeper` remembers recent albums, "Jump back in" (throwbacks) and play counts;
   `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row; `BrowsePanel` shows
   past searches (kept by `SearchKeeper`) or a search's results; `Album` is one album.
+- The Turntable panel: `TurntableView` draws the deck from above, with the album's record on
+  the platter; `PlatterMotor` turns the platter, `PlatterRim` streaks its strobe dots as it
+  spins, `GrooveTexture` draws the grooves, and `LabelPrinter` prints the album's `LabelCopy`
+  on the record's label.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
-  were made from, and unused ones. `img/`: interface artwork. `graphics/`: design sources
-  (Illustrator and Photoshop files, not used by the app).
+  were made from, and unused ones. `img/`: the artwork the app uses (the turntable's pictures
+  are in `img/turntable/`). `graphics/`: the design workarea (Illustrator and Photoshop files,
+  working copies and sources); the app never loads from it, and what it uses is copied to `img/`.
 
 Add `?debug` to the player's address (`app.html?debug`) for a log panel on the right: what the
 turntable and the player do, the sounds, the buttons pressed, and any warnings and errors.
@@ -87,6 +92,9 @@ the freesound id; the originals are in `audio/sources/`):
 - `scratch4.wav`: record scratch 5 by musicvision31 (431780), silence cut from both ends,
   resampled from 96 kHz FLAC.
 - `scratch5.wav`: vinyl record stop / lift needle 08 by trp (575239), its quiet tail cut.
+- `record-unload-cover.wav` and `record-uncover-load.wav`: taking a record off the platter and
+  sliding it into its sleeve, and out of its sleeve onto the platter; recorded by Wes Modes for
+  Spotify Vinyl, at their recorded volume.
 - Not used: record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933),
   `needle-click-inspectorj.wav`, a 28 ms click cut from the InspectorJ recording, and
   `scratch1.wav`, a third scratch from the same set, taken out as too loud and long.

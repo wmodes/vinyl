@@ -162,6 +162,135 @@ const VINYL_SETTINGS = {
   debugLogMaxLines: 300,
 
   //
+  // The Turntable view: the deck seen from above, with the record on it. Positions and sizes are
+  // in the deck picture's own pixels (the view scales the whole deck to fit the panel), so they
+  // change only when the pictures do.
+  //
+
+  // The pictures, relative to the app's folder: the deck (with an empty platter), the bare
+  // record, its paper label, the light's reflection on the vinyl, and the tone arm.
+  turntableDeckImage: 'img/turntable/turntable-upscale.png',
+  turntableRecordImage: 'img/turntable/album-blank.png',
+  turntableLabelImage: 'img/turntable/album-label-1.png',
+  turntableReflectionImage: 'img/turntable/album-reflection.png',
+  turntableArmImage: 'img/turntable/tone-arm-upscale.png',
+
+  // Where the record's top-left corner sits on the deck, [x, y]; the record turns about its
+  // middle, which is the spindle.
+  turntableRecordAtPx: [86, 73],
+
+  // Where the reflection's top-left corner sits on the deck, [x, y]. It stays still while the
+  // record turns under it.
+  turntableReflectionAtPx: [87.5, 74.5],
+
+  // The tone arm's hinge: where it is on the deck, [x, y], and where it is in the arm picture.
+  // The arm turns about it.
+  turntableArmHingeAtPx: [1394, 297],
+  turntableArmHingeInImagePx: [198, 190],
+
+  // The platter's speed, in turns a minute: 33.33 for an LP.
+  platterRpm: 33.33,
+
+  // How long the platter takes to come up to speed when the motor starts, and to coast to a
+  // stop when it stops. Higher is a heavier, slower platter. From 0 to 10.
+  platterSpinUpSeconds: 0.5,
+  platterSpinDownSeconds: 1.0,
+
+  // The reflection shimmers as the record turns: every few degrees of turn it is squeezed a
+  // little across the line through its two highlights, in steps of none, half, all of this many
+  // pixels, then half again. Higher shimmers more; 0 holds it still. From 0 to 50.
+  reflectionSqueezePx: 8,
+  // That line's angle from level, in degrees, matching the reflection picture. From -90 to 90.
+  reflectionSqueezeAxisDeg: 35,
+  // How far the record turns between steps. Lower shimmers faster. From 1 to 90.
+  reflectionStepEveryDeg: 10,
+
+  // The grooves: fine rings, from the label out to the edge ([inner, outer] radius in record
+  // pixels), that break up the reflection like light on real grooves. They show only in the
+  // reflection.
+  grooveRadiiPx: [192, 549],
+  // Ring to ring. Lower is finer and costs more to draw (once per visit). From 0.5 to 10.
+  grooveSpacingPx: 1.5,
+  // How much a ring may darken the reflection. Higher is a coarser, more broken-up light;
+  // 0 turns the grooves off. From 0 to 100.
+  grooveDarkestPercent: 35,
+  // Each ring is a run of arcs, each its own brightness; an arc spans between these degrees.
+  // Lower makes a finer sparkle. Rising, from 1 to 360.
+  grooveArcDeg: [3, 25],
+
+  // The platter's rim, spinning: its strobe dots travel at low speed, then streak into rings.
+  // The rim's own middle on the deck, [x, y] (a few pixels off the spindle's in this picture),
+  // and its [inner, outer] radius.
+  platterRimCenterPx: [641.9, 629.4],
+  platterRimRadiiPx: [536, 604],
+  // How far a dot streaks at speed, in degrees of the rim. Higher smears the dots further; it
+  // should be a few dots' spacing, or the streaks show beads. From 0 to 360.
+  rimBlurDeg: 8,
+  // The speeds, in percent of full, where the dots start to streak and where they are all
+  // streaks. Raising them keeps the dots seen travelling longer. Rising, from 0 to 100.
+  rimBlurSpeedPercent: [8, 30],
+  // The rim's soft edges, so it shows no seam on the deck. From 0 to 50.
+  rimFeatherPx: 2,
+  // How finely the rim is sampled round its circle, once per visit. Higher is sharper and
+  // slower to prepare. From 360 to 65536.
+  rimSamplesPerTurn: 4096,
+  // The strobe: at 33 1/3 the lamp's light freezes the 0% row of dots (second from the bottom,
+  // the big dots). The row's [inner, outer] radius on the deck, the lamp's middle (degrees round
+  // the rim, clockwise from the right), and how many dots go round the row.
+  strobeRowRadiiPx: [570, 583],
+  strobeCenterDeg: 143,
+  strobeRowDots: 182,
+  // The dot under the lamp's middle and this many each side stay sharp; the next
+  // strobeStreakDots each side streak a little more each, out to the full streak, as the lamp's
+  // light falls off. From 0 to 100, and from 1 to 100.
+  strobeFrozenDots: 2,
+  strobeStreakDots: 3,
+
+  //
+  // The record's printed label, as most pressings print it: the record company large in the dark
+  // top half; title, artist and side A's songs crammed small in the light bottom half; a made-up
+  // catalog number by the hole; the copyright along the bottom rim. Positions are in record
+  // pixels from the spindle ([x, y], y downward; zones are [top, bottom]).
+  //
+
+  // The lettering's typeface, as a CSS font list.
+  labelFont: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif',
+  // The label's two inks: dark, for the fine print, and light, for the record company.
+  labelDarkInk: '#5d5242',
+  labelLightInk: '#f8e1bc',
+  // Nothing is printed further than this from the spindle (inside the label's inner ring).
+  // From 10 to 552.
+  labelPrintRadiusPx: 138,
+  // Line spacing, and the height of a capital letter, in font sizes. From 0.1 to 5.
+  labelLineHeightEm: 1.12,
+  labelCapHeightEm: 0.72,
+  // The record company: its zone, and its largest and smallest size. It takes the largest size
+  // that fits, on one line or two. Sizes from 1 to 200, largest first.
+  labelCompanyZonePx: [-134, -56],
+  labelCompanySizesPx: [40, 14],
+  // The fine print's zone, and its sizes: title, artist, songs. They shrink together until they
+  // fit, down to labelSmallestPercent of these; songs go to two columns when one won't do.
+  // Sizes from 1 to 100.
+  labelDetailsZonePx: [46, 140],
+  labelTitleSizePx: 13,
+  labelArtistSizePx: 11,
+  labelSongSizePx: 8.5,
+  // How small the fine print may shrink before lines are squeezed narrower instead. From 10 to 100.
+  labelSmallestPercent: 55,
+  // The gap between two columns of songs. From 0 to 100.
+  labelColumnGapPx: 8,
+  // The catalog number: where its middle sits, and its size (from 1 to 100).
+  labelCatalogAtPx: [-72, 30],
+  labelCatalogSizePx: 9,
+  // The copyright line along the bottom rim: its baseline's radius, its largest and smallest
+  // size (it shrinks to fit), how much of the circle it may use (from 10 to 360 degrees), and its
+  // letter spacing (from 0 to 20).
+  labelRimRadiusPx: 161,
+  labelRimSizesPx: [9, 6],
+  labelRimArcDeg: 200,
+  labelRimLetterSpacingPx: 1.2,
+
+  //
   // Sounds. Each kind is a list of variants; each time, one is picked at random. A variant
   // names its file, its volume in percent (100 is the file as recorded; from 0 to 400; about
   // 141 is 3 dB louder), where in the file to start playing (playFromSeconds; optional, 0 plays
@@ -265,6 +394,56 @@ class VinylSettingsChecker {
     progressRefreshMilliseconds: 250,
     debugLogUrlParameter: 'debug',
     debugLogMaxLines: 300,
+    turntableDeckImage: 'img/turntable/turntable-upscale.png',
+    turntableRecordImage: 'img/turntable/album-blank.png',
+    turntableLabelImage: 'img/turntable/album-label-1.png',
+    turntableReflectionImage: 'img/turntable/album-reflection.png',
+    turntableArmImage: 'img/turntable/tone-arm-upscale.png',
+    turntableRecordAtPx: [86, 73],
+    turntableReflectionAtPx: [87.5, 74.5],
+    turntableArmHingeAtPx: [1394, 297],
+    turntableArmHingeInImagePx: [198, 190],
+    platterRpm: 33.33,
+    platterSpinUpSeconds: 0.5,
+    platterSpinDownSeconds: 1.0,
+    reflectionSqueezePx: 8,
+    reflectionSqueezeAxisDeg: 35,
+    reflectionStepEveryDeg: 10,
+    grooveRadiiPx: [192, 549],
+    grooveSpacingPx: 1.5,
+    grooveDarkestPercent: 35,
+    grooveArcDeg: [3, 25],
+    platterRimCenterPx: [641.9, 629.4],
+    platterRimRadiiPx: [536, 604],
+    rimBlurDeg: 8,
+    rimBlurSpeedPercent: [8, 30],
+    rimFeatherPx: 2,
+    rimSamplesPerTurn: 4096,
+    strobeRowRadiiPx: [570, 583],
+    strobeCenterDeg: 143,
+    strobeRowDots: 182,
+    strobeFrozenDots: 2,
+    strobeStreakDots: 3,
+    labelFont: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif',
+    labelDarkInk: '#5d5242',
+    labelLightInk: '#f8e1bc',
+    labelPrintRadiusPx: 138,
+    labelLineHeightEm: 1.12,
+    labelCapHeightEm: 0.72,
+    labelCompanyZonePx: [-134, -56],
+    labelCompanySizesPx: [40, 14],
+    labelDetailsZonePx: [46, 140],
+    labelTitleSizePx: 13,
+    labelArtistSizePx: 11,
+    labelSongSizePx: 8.5,
+    labelSmallestPercent: 55,
+    labelColumnGapPx: 8,
+    labelCatalogAtPx: [-72, 30],
+    labelCatalogSizePx: 9,
+    labelRimRadiusPx: 161,
+    labelRimSizesPx: [9, 6],
+    labelRimArcDeg: 200,
+    labelRimLetterSpacingPx: 1.2,
     sounds: {
       needleDrop: [{ file: 'audio/needle-drop.wav', volumePercent: 100, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 }],
       needleLift: [{ file: 'audio/needle-lift.wav', volumePercent: 141, playFromSeconds: 0, needleUpSeconds: 6.6 }],
@@ -311,6 +490,11 @@ class VinylSettingsChecker {
     const whole = (key, min, max) => ValueCheck.wholeNumber(raw[key], { name: `Vinyl setting ${key}`, min, max, fallback: D[key] });
     const text = (key) => ValueCheck.text(raw[key], { name: `Vinyl setting ${key}`, fallback: D[key] });
     const flag = (key) => ValueCheck.boolean(raw[key], { name: `Vinyl setting ${key}`, fallback: D[key] });
+    const num = (key, min, max) => ValueCheck.number(raw[key], { name: `Vinyl setting ${key}`, min, max, fallback: D[key] });
+    const color = (key) => ValueCheck.hexColor(raw[key], { name: `Vinyl setting ${key}`, fallback: D[key] });
+    const list = (key, min, max, count, rising = false) => ValueCheck.numbers(raw[key], {
+      name: `Vinyl setting ${key}`, min, max, count, rising, fallback: D[key],
+    });
     return Object.freeze({
       spotifyClientId: text('spotifyClientId'),
       spotifyScopes: text('spotifyScopes'),
@@ -353,6 +537,56 @@ class VinylSettingsChecker {
       progressRefreshMilliseconds: whole('progressRefreshMilliseconds', 50, 5000),
       debugLogUrlParameter: text('debugLogUrlParameter'),
       debugLogMaxLines: whole('debugLogMaxLines', 10, 5000),
+      turntableDeckImage: text('turntableDeckImage'),
+      turntableRecordImage: text('turntableRecordImage'),
+      turntableLabelImage: text('turntableLabelImage'),
+      turntableReflectionImage: text('turntableReflectionImage'),
+      turntableArmImage: text('turntableArmImage'),
+      turntableRecordAtPx: list('turntableRecordAtPx', 0, 5000, 2),
+      turntableReflectionAtPx: list('turntableReflectionAtPx', 0, 5000, 2),
+      turntableArmHingeAtPx: list('turntableArmHingeAtPx', 0, 5000, 2),
+      turntableArmHingeInImagePx: list('turntableArmHingeInImagePx', 0, 5000, 2),
+      platterRpm: num('platterRpm', 1, 100),
+      platterSpinUpSeconds: num('platterSpinUpSeconds', 0, 10),
+      platterSpinDownSeconds: num('platterSpinDownSeconds', 0, 10),
+      reflectionSqueezePx: num('reflectionSqueezePx', 0, 50),
+      reflectionSqueezeAxisDeg: num('reflectionSqueezeAxisDeg', -90, 90),
+      reflectionStepEveryDeg: num('reflectionStepEveryDeg', 1, 90),
+      grooveRadiiPx: list('grooveRadiiPx', 0, 552, 2, true),
+      grooveSpacingPx: num('grooveSpacingPx', 0.5, 10),
+      grooveDarkestPercent: num('grooveDarkestPercent', 0, 100),
+      grooveArcDeg: list('grooveArcDeg', 1, 360, 2, true),
+      platterRimCenterPx: list('platterRimCenterPx', 0, 5000, 2),
+      platterRimRadiiPx: list('platterRimRadiiPx', 1, 5000, 2, true),
+      rimBlurDeg: num('rimBlurDeg', 0, 360),
+      rimBlurSpeedPercent: list('rimBlurSpeedPercent', 0, 100, 2, true),
+      rimFeatherPx: num('rimFeatherPx', 0, 50),
+      rimSamplesPerTurn: whole('rimSamplesPerTurn', 360, 65536),
+      strobeRowRadiiPx: list('strobeRowRadiiPx', 1, 5000, 2, true),
+      strobeCenterDeg: num('strobeCenterDeg', 0, 360),
+      strobeRowDots: whole('strobeRowDots', 1, 10000),
+      strobeFrozenDots: whole('strobeFrozenDots', 0, 100),
+      strobeStreakDots: whole('strobeStreakDots', 1, 100),
+      labelFont: text('labelFont'),
+      labelDarkInk: color('labelDarkInk'),
+      labelLightInk: color('labelLightInk'),
+      labelPrintRadiusPx: num('labelPrintRadiusPx', 10, 552),
+      labelLineHeightEm: num('labelLineHeightEm', 0.1, 5),
+      labelCapHeightEm: num('labelCapHeightEm', 0.1, 5),
+      labelCompanyZonePx: list('labelCompanyZonePx', -552, 552, 2, true),
+      labelCompanySizesPx: list('labelCompanySizesPx', 1, 200, 2),
+      labelDetailsZonePx: list('labelDetailsZonePx', -552, 552, 2, true),
+      labelTitleSizePx: num('labelTitleSizePx', 1, 100),
+      labelArtistSizePx: num('labelArtistSizePx', 1, 100),
+      labelSongSizePx: num('labelSongSizePx', 1, 100),
+      labelSmallestPercent: num('labelSmallestPercent', 10, 100),
+      labelColumnGapPx: num('labelColumnGapPx', 0, 100),
+      labelCatalogAtPx: list('labelCatalogAtPx', -552, 552, 2),
+      labelCatalogSizePx: num('labelCatalogSizePx', 1, 100),
+      labelRimRadiusPx: num('labelRimRadiusPx', 10, 552),
+      labelRimSizesPx: list('labelRimSizesPx', 1, 100, 2),
+      labelRimArcDeg: num('labelRimArcDeg', 10, 360),
+      labelRimLetterSpacingPx: num('labelRimLetterSpacingPx', 0, 20),
       sounds: VinylSettingsChecker.checkSounds(raw.sounds),
       messages: VinylSettingsChecker.checkMessages(raw.messages),
     });

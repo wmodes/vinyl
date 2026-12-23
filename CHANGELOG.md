@@ -25,6 +25,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   rings, and settle where the picture has them when the platter stops. Under the strobe lamp
   the 0% row (second from the bottom) stays frozen: five dots sharp, the three each side
   streaking more each dot out.
+- The Turntable panel shows the deck from above (`TurntableView`). Before any album the platter
+  is empty; with an album on, its record sits on the platter with its label printed from
+  Spotify's album (`LabelCopy`, read with `getAlbum`; `LabelPrinter`): the record company (its
+  `label`), title, artist, side A's songs, a made-up catalog number and the copyright line. The
+  platter turns while the album is under way, speeding up and coasting down (`PlatterMotor`);
+  its rim's strobe dots streak, with the 0% row frozen under the strobe lamp (`PlatterRim`); the
+  reflection shimmers through the grooves (`GrooveTexture`). The arm stays on its rest for now.
+  A label is printed only while the panel shows, as fitting it measures the text.
+- Settings for it: the pictures and where they sit (`turntable...`), the platter (`platter...`),
+  the shimmer (`reflection...`), the grooves (`groove...`), the rim and strobe (`platterRim...`,
+  `rim...`, `strobe...`) and the label's layout (`label...`).
+- `ValueCheck.numbers`: a set number of numbers in a range, such as a point or a span.
+- `img/turntable/`: the pictures the app uses, copied from `graphics/turntable/` and named in
+  skewer-case.
 
 ## [v1.3] - 2026-12-22
 

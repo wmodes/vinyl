@@ -1131,3 +1131,94 @@ body.signed-out #right-panel {
 .debug-log-line.error {
   color: var(--text-negative);
 }
+
+/*
+ * The Turntable view (TurntableView): the deck seen from above, scaled to fit the panel and
+ * centered in it. The deck is laid out at its pictures' own size inside .tv-stage, which is
+ * scaled down as a whole.
+ */
+#turntable {
+  /* The panel's height: the window less the control bar, the search bar and the padding. */
+  height: calc(100vh - 100px - 50px - 1rem);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tv-frame {
+  position: relative;
+  overflow: hidden;
+}
+
+.tv-stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+}
+
+.tv-stage img,
+.tv-stage canvas,
+.tv-disc,
+.tv-record {
+  position: absolute;
+}
+
+.tv-deck {
+  left: 0;
+  top: 0;
+}
+
+/* The platter's rim: a copy turning with the platter, and over it a streaked copy that shows
+   more as the platter speeds up. */
+.tv-rim {
+  left: 0;
+  top: 0;
+  pointer-events: none;
+}
+
+.tv-rim-blurred {
+  opacity: 0;
+}
+
+/* The record and what rides on it. Isolated so the grooves multiply only over the record. */
+.tv-disc {
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  isolation: isolate;
+}
+
+.tv-disc.tv-empty {
+  visibility: hidden;
+}
+
+/* The record turns about its middle, the spindle; the label and its print turn with it. */
+.tv-record {
+  transform-origin: 50% 50%;
+}
+
+.tv-record img,
+.tv-record svg {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+
+/* The grooves turn with the record and darken the light falling on them: multiplied, they
+   vanish on the black vinyl and show only in the reflection. */
+.tv-grooves {
+  transform-origin: 50% 50%;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+
+/* The reflection stays with the light while the record turns under it. */
+.tv-reflection {
+  transform-origin: 50% 50%;
+}
+
+.tv-arm {
+  filter: drop-shadow(4px 6px 3px rgba(0, 0, 0, .35));
+}

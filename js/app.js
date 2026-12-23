@@ -6,8 +6,8 @@
  * player (SpotifyPlaybackDevice), the record itself (Turntable, with AlbumEndGuard,
  * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper) and past
  * searches (SearchKeeper), and the views (SearchBox, AlbumGrid, RecentsList, HomePanel,
- * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls), with OtherAlbumsFinder finding
- * the home page's "Other albums".
+ * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls, and TurntableView with its
+ * PlatterMotor, PlatterRim and LabelPrinter), with OtherAlbumsFinder finding the home page's "Other albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -260,6 +260,72 @@ class VinylApp {
           this.debugLog.add(`Pressed: ${button}`);
         }
       },
+    });
+    this.buildTurntableView();
+  }
+
+  /** The Turntable panel: the deck, with the album's record and its printed label. */
+  buildTurntableView() {
+    const { config: c, win } = this;
+    this.turntableView = new TurntableView({
+      container: win.document.getElementById('turntable'),
+      art: {
+        deckImage: c.turntableDeckImage,
+        recordImage: c.turntableRecordImage,
+        labelImage: c.turntableLabelImage,
+        reflectionImage: c.turntableReflectionImage,
+        armImage: c.turntableArmImage,
+        recordAtPx: c.turntableRecordAtPx,
+        reflectionAtPx: c.turntableReflectionAtPx,
+        armHingeAtPx: c.turntableArmHingeAtPx,
+        armHingeInImagePx: c.turntableArmHingeInImagePx,
+      },
+      shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
+      grooves: { radiiPx: c.grooveRadiiPx, spacingPx: c.grooveSpacingPx, darkestPercent: c.grooveDarkestPercent, arcDeg: c.grooveArcDeg },
+      motor: new PlatterMotor({ rpm: c.platterRpm, spinUpSeconds: c.platterSpinUpSeconds, spinDownSeconds: c.platterSpinDownSeconds }),
+      rim: new PlatterRim({
+        centerPx: c.platterRimCenterPx,
+        radiiPx: c.platterRimRadiiPx,
+        blurDeg: c.rimBlurDeg,
+        blurSpeedPercent: c.rimBlurSpeedPercent,
+        featherPx: c.rimFeatherPx,
+        samplesPerTurn: c.rimSamplesPerTurn,
+        strobe: {
+          rowRadiiPx: c.strobeRowRadiiPx,
+          centerDeg: c.strobeCenterDeg,
+          rowDots: c.strobeRowDots,
+          frozenDots: c.strobeFrozenDots,
+          streakDots: c.strobeStreakDots,
+        },
+      }),
+      labelPrinter: new LabelPrinter({
+        layout: {
+          font: c.labelFont,
+          darkInk: c.labelDarkInk,
+          lightInk: c.labelLightInk,
+          printRadiusPx: c.labelPrintRadiusPx,
+          lineHeightEm: c.labelLineHeightEm,
+          capHeightEm: c.labelCapHeightEm,
+          companyZonePx: c.labelCompanyZonePx,
+          companySizesPx: c.labelCompanySizesPx,
+          detailsZonePx: c.labelDetailsZonePx,
+          titleSizePx: c.labelTitleSizePx,
+          artistSizePx: c.labelArtistSizePx,
+          songSizePx: c.labelSongSizePx,
+          smallestPercent: c.labelSmallestPercent,
+          columnGapPx: c.labelColumnGapPx,
+          catalogAtPx: c.labelCatalogAtPx,
+          catalogSizePx: c.labelCatalogSizePx,
+          rimRadiusPx: c.labelRimRadiusPx,
+          rimSizesPx: c.labelRimSizesPx,
+          rimArcDeg: c.labelRimArcDeg,
+          rimLetterSpacingPx: c.labelRimLetterSpacingPx,
+        },
+      }),
+      turntable: this.turntable,
+      readLabel: async (album) => LabelCopy.fromSpotify(await this.api.getAlbum(album.id), album),
+      makeCopy: (album) => LabelCopy.fromSpotify(null, album),
+      fontsReady: win.document.fonts.ready,
     });
   }
 

@@ -94,3 +94,33 @@ test('risingWholeNumbers passes 1 to maxCount rising whole numbers in range, and
   assert.notEqual(check(null), fallback);
   assert.equal(warn.mock.callCount(), 11);
 });
+
+test('numbers passes exactly count numbers in range, and copies them', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const fallback = [0, 0];
+  const check = (value) => ValueCheck.numbers(value, { name: 'p', min: -10, max: 10, count: 2, fallback });
+  const given = [-10, 2.5];
+  assert.deepEqual(check(given), [-10, 2.5]);
+  assert.notEqual(check(given), given);
+  assert.deepEqual(check([10, 10]), [10, 10]);
+  for (const bad of [[1], [1, 2, 3], [-11, 0], [0, 11], [0, NaN], ['1', 2], 'x', null]) {
+    assert.deepEqual(check(bad), [0, 0]);
+  }
+  assert.notEqual(check(null), fallback);
+  assert.equal(warn.mock.callCount(), 9);
+  assert.match(warn.mock.calls[0].arguments[0], /^p must be 2 numbers from -10 to 10/);
+});
+
+test('numbers with rising wants each larger than the one before', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const check = (value) => ValueCheck.numbers(value, { name: 'span', min: 0, max: 100, count: 2, rising: true, fallback: [1, 2] });
+  assert.deepEqual(check([3, 4]), [3, 4]);
+  assert.deepEqual(check([4, 4]), [1, 2]);
+  assert.deepEqual(check([5, 4]), [1, 2]);
+  assert.equal(warn.mock.callCount(), 2);
+  assert.match(warn.mock.calls[0].arguments[0], /^span must be 2 rising numbers/);
+});
+
+test('numbers raises when strict', () => {
+  assert.throws(() => ValueCheck.numbers([1], { name: 'p', min: 0, max: 1, count: 2, fallback: [0, 0], strict: true }), TypeError);
+});

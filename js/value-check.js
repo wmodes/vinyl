@@ -119,6 +119,25 @@ class ValueCheck {
   }
 
   /**
+   * A list of a set number of numbers within a range, such as a point ([x, y]) or a span
+   * ([from, to]); with `rising`, each larger than the one before.
+   *
+   * @param {*} value
+   * @param {{name: string, min: number, max: number, count: number, rising?: boolean,
+   *   fallback: number[], strict?: boolean}} spec count: how many numbers the list holds.
+   * @returns {number[]} A copy.
+   */
+  static numbers(value, { name, min, max, count, rising = false, fallback, strict = false }) {
+    const good = Array.isArray(value) && value.length === count
+      && value.every((n, i) => Number.isFinite(n) && n >= min && n <= max && (!rising || i === 0 || n > value[i - 1]));
+    if (good) {
+      return value.slice();
+    }
+    const what = rising ? `${count} rising numbers` : `${count} numbers`;
+    return ValueCheck.reject(`${name} must be ${what} from ${min} to ${max}`, fallback.slice(), strict);
+  }
+
+  /**
    * Report a bad value: raise when strict, otherwise warn and hand back the fallback.
    *
    * @param {string} message What was expected.
