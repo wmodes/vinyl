@@ -128,6 +128,18 @@ test('a sound variant without a file or with a bad cue is dropped, with a warnin
   assert.equal(warn.mock.callCount(), 3);
 });
 
+test('a needle drop needs the moment the needle lands', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const drop = { file: 'd.wav', volumePercent: 100, needleLandsSeconds: 0.4, musicStartsSeconds: 3, crackleStartsSeconds: 3 };
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS,
+    sounds: { ...VINYL_SETTINGS.sounds, needleDrop: [drop, { ...drop, file: 'e.wav', needleLandsSeconds: undefined }] },
+  });
+  assert.deepEqual(checked.sounds.needleDrop, [{ ...drop, playFromSeconds: 0 }]);
+  assert.match(warn.mock.calls[0].arguments[0], /needleDrop\[1\]\.needleLandsSeconds/);
+  assert.equal(D.sounds.needleDrop[0].needleLandsSeconds, 0.4);
+});
+
 test('a missing volume is 100 (with a warning) and a missing start point is 0 (optional); bad ones fall back', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const checked = VinylSettingsChecker.check({

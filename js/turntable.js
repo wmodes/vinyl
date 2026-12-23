@@ -2,22 +2,26 @@
  * Turntable: plays one album as a record.
  *
  * Playing an album: the turntable takes over the listener's Spotify playback, sets the album
- * order (no shuffle, no repeat; the listener's own settings are saved), and drops the needle.
- * The music starts when the needle lands, and the crackle when the drop is past its loud part
- * (both are cue times of the drop sound). Pause and resume stop and start the music and the
- * crackle abruptly. Next track plays a scratch (if turned on) and skips.
+ * order (no shuffle, no repeat; the listener's own settings are saved), and drops the needle,
+ * once the tone arm has had time to cue over the first groove. The needle is lowered, and the
+ * drop sound is started so its thump comes as the needle lands (its needleLandsSeconds cue, the
+ * arm's lowering time from ArmTiming). The music starts when the lead-in groove is over, and the
+ * crackle when the drop is past its loud part (cue times of the drop sound). Pause lifts the
+ * needle and stops the music and the crackle at once; resume lowers it and starts them as it
+ * lands. Next track plays a scratch (if turned on) and skips.
  *
  * The album's end is watched by an AlbumEndGuard, which calls albumEnded() when it has paused
  * the player. When the last track has played out, the needle rides the run-out groove: the
- * needle-lift sound plays after the music, and the crackle stops when the needle comes up (a
- * cue time of the lift sound). The listener's settings are put back then.
+ * needle-lift sound plays after the music, and the needle comes up and the crackle stops at
+ * the lift sound's needleUpSeconds cue. The listener's settings are put back then.
  *
- * Listeners hear about status changes (onChange) and problems (onProblem), and can ask how far
- * into the album a player state is (albumTime), from the album's tracks laid end to end.
+ * Listeners hear about status changes (onChange), the needle going down and coming up
+ * (onNeedle), and problems (onProblem), and can ask how far into the album a player state is
+ * (albumTime), from the album's tracks laid end to end.
  *
  * Usable in the browser as a plain script (defines the global Turntable) and in Node for tests
- * (module.exports). Needs the globals Album, AlbumEndGuard, AlbumTimeline, PlaybackSettings,
- * PlaybackSettingsKeeper and ValueCheck.
+ * (module.exports). Needs the globals Album, AlbumEndGuard, AlbumTimeline, ArmTiming,
+ * PlaybackSettings, PlaybackSettingsKeeper and ValueCheck.
  */
 class Turntable {
   /** What the turntable is doing. */
@@ -32,6 +36,12 @@ class Turntable {
   /** Problems reported to onProblem listeners. */
   /** The first track before the album's track list has been read. */
   static NO_TRACK = Object.freeze({ name: '', artist: '' });
+
+  /** The needle's moves, told to onNeedle listeners. */
+  static NEEDLE = Object.freeze({
+    LOWERING: 'lowering',  // the cue lever is setting the needle down; it lands after ArmTiming's lowerSeconds
+    LIFTING: 'lifting',    // the needle is leaving the record now
+  });
 
   static PROBLEM = Object.freeze({
     PLAYER_NOT_READY: 'playerNotReady',   // the Spotify player could not be connected
@@ -48,6 +58,8 @@ class Turntable {
    * @param {PlaybackSettingsKeeper} options.settingsKeeper Sets the listener's shuffle and repeat
    *   aside and puts them back.
    * @param {SoundEffects} options.sounds The turntable's sounds.
+   * @param {ArmTiming} options.armTiming How long the tone arm takes to cue and to lower the
+   *   needle; the drop is timed by it (the same value the arm moves by).
    * @param {number} options.needleDropDelayMs Wait this long after setting up before the needle drops.
    * @param {number} options.settingsWaitMs How long to wait for the player to report the settings it
    *   took over, when nothing was playing elsewhere.
@@ -63,6 +75,7 @@ class Turntable {
     guard,
     settingsKeeper,
     sounds,
+    armTiming,
     needleDropDelayMs,
     settingsWaitMs,
     scratchOnNext,
@@ -76,6 +89,9 @@ class Turntable {
     this.guard = guard;
     this.settingsKeeper = settingsKeeper;
     this.sounds = sounds;
+    this.armTiming = armTiming instanceof ArmTiming
+      ? armTiming
+      : ValueCheck.reject('Turntable armTiming must be an ArmTiming', ArmTiming.FALLBACK, strict);
     this.needleDropDelayMs = ValueCheck.wholeNumber(needleDropDelayMs, {
       name: 'Turntable needleDropDelayMs', min: 0, max: 60000, fallback: 2000, strict,
     });
@@ -95,6 +111,7 @@ class Turntable {
     this.run = null;            // the album start under way; a newer one makes older ones stop
     this.timers = new Set();
     this.changeListeners = [];
+    this.needleListeners = [];
     this.problemListeners = [];
     this.firstTrackHeard = Turntable.NO_TRACK;
     this.timeline = null;       // the album's tracks laid end to end, once read
@@ -152,6 +169,10 @@ class Turntable {
     this.firstTrackHeard = Turntable.NO_TRACK;
     this.timeline = null;
     this.setStatus(Turntable.STATUS.STARTING, album);
+    // The arm cues over the first groove while the album is set up; the needle drops after both.
+    let armCued;
+    const cued = new Promise((resolve) => { armCued = resolve; });
+    this.later(Math.round(this.armTiming.cueSeconds() * 1000), armCued);
     if (wasPlaying) {
       await this.device.pause();
     }
@@ -181,7 +202,12 @@ class Turntable {
       return false;
     }
     this.guard.watch(trackUris);
-    this.later(this.needleDropDelayMs, () => this.dropNeedle(album, deviceId, trackUris[0]));
+    this.later(this.needleDropDelayMs, async () => {
+      await cued;
+      if (run === this.run) {
+        this.dropNeedle(album, deviceId, trackUris[0]);
+      }
+    });
     return true;
   }
 
@@ -204,9 +230,9 @@ class Turntable {
   }
 
   /**
-   * Play the needle drop; start the music and the crackle at its cue times. If Spotify will not
-   * start the album, everything stops and the problem is reported, so no crackle plays over
-   * silence.
+   * Lower the needle and play the drop sound so its thump comes as the needle lands; start the
+   * music and the crackle at the sound's cue times. If Spotify will not start the album,
+   * everything stops and the problem is reported, so no crackle plays over silence.
    *
    * @param {Album} album
    * @param {string} deviceId
@@ -215,24 +241,30 @@ class Turntable {
   dropNeedle(album, deviceId, firstTrackUri) {
     const run = this.run;
     const drop = this.sounds.choose('needleDrop');
-    this.sounds.play(drop);
-    const musicMs = drop ? Math.round(drop.musicStartsSeconds * 1000) : 0;
-    const crackleMs = drop ? Math.round(drop.crackleStartsSeconds * 1000) : 0;
-    this.later(musicMs, async () => {
-      this.setStatus(Turntable.STATUS.PLAYING, album);
-      const started = await this.api.playAlbum(album.id, deviceId, firstTrackUri);
-      if (!started && run === this.run) {
-        this.cancelTimers();
-        this.guard.stopWatching();
-        this.sounds.stopCrackle();
-        this.fail(Turntable.PROBLEM.ALBUM_REFUSED);
-      }
+    const lowerMs = Math.round(this.armTiming.lowerSeconds * 1000);
+    const landsMs = drop ? Math.round(drop.needleLandsSeconds * 1000) : 0;
+    this.later(Math.max(0, landsMs - lowerMs), () => this.tellNeedle(Turntable.NEEDLE.LOWERING));
+    this.later(Math.max(0, lowerMs - landsMs), () => {
+      this.sounds.play(drop);
+      const musicMs = drop ? Math.round(drop.musicStartsSeconds * 1000) : 0;
+      const crackleMs = drop ? Math.round(drop.crackleStartsSeconds * 1000) : 0;
+      this.later(musicMs, async () => {
+        this.setStatus(Turntable.STATUS.PLAYING, album);
+        const started = await this.api.playAlbum(album.id, deviceId, firstTrackUri);
+        if (!started && run === this.run) {
+          this.cancelTimers();
+          this.guard.stopWatching();
+          this.sounds.stopCrackle();
+          this.tellNeedle(Turntable.NEEDLE.LIFTING);
+          this.fail(Turntable.PROBLEM.ALBUM_REFUSED);
+        }
+      });
+      this.later(crackleMs, () => this.sounds.startCrackle());
     });
-    this.later(crackleMs, () => this.sounds.startCrackle());
   }
 
   /**
-   * Stop the music and the crackle, abruptly.
+   * Lift the needle: the music and the crackle stop at once.
    *
    * @returns {Promise<boolean>} Whether a pause was sent (false when not playing).
    */
@@ -240,24 +272,31 @@ class Turntable {
     if (this.currentStatus !== Turntable.STATUS.PLAYING) {
       return false;
     }
+    this.cancelTimers();   // a resume still waiting for the needle to land
     this.sounds.stopCrackle();
     this.setStatus(Turntable.STATUS.PAUSED, this.currentAlbum);
+    this.tellNeedle(Turntable.NEEDLE.LIFTING);
     return this.device.pause();
   }
 
   /**
-   * Start the music and the crackle again, abruptly.
+   * Lower the needle; the music and the crackle start again as it lands. Pausing before then
+   * keeps them stopped.
    *
-   * @returns {Promise<boolean>} Whether a resume was sent (false when not paused).
+   * @returns {Promise<boolean>} Whether the needle is going down (false when not paused).
    */
   async resume() {
     if (this.currentStatus !== Turntable.STATUS.PAUSED) {
       return false;
     }
     this.sounds.unlock();
-    this.sounds.startCrackle();
     this.setStatus(Turntable.STATUS.PLAYING, this.currentAlbum);
-    return this.device.resume();
+    this.tellNeedle(Turntable.NEEDLE.LOWERING);
+    this.later(Math.round(this.armTiming.lowerSeconds * 1000), () => {
+      this.sounds.startCrackle();
+      this.device.resume();
+    });
+    return true;
   }
 
   /**
@@ -357,6 +396,7 @@ class Turntable {
       this.liftNeedle();
     } else {
       this.sounds.stopCrackle();
+      this.tellNeedle(Turntable.NEEDLE.LIFTING);
     }
     const restored = await this.settingsKeeper.restore(this.device.deviceId);
     if (restored === PlaybackSettingsKeeper.RESTORE.NOT_APPLIED) {
@@ -365,14 +405,17 @@ class Turntable {
   }
 
   /**
-   * Play the needle lift; the crackle stops when the needle comes up (its needleUpSeconds cue,
-   * counted from where the sound starts playing, its playFromSeconds).
+   * Play the needle lift; the needle comes up and the crackle stops at its needleUpSeconds cue
+   * (counted from where the sound starts playing, its playFromSeconds).
    */
   liftNeedle() {
     const lift = this.sounds.choose('needleLift');
     this.sounds.play(lift);
     const upMs = lift ? Math.max(0, Math.round((lift.needleUpSeconds - lift.playFromSeconds) * 1000)) : 0;
-    this.later(upMs, () => this.sounds.stopCrackle());
+    this.later(upMs, () => {
+      this.sounds.stopCrackle();
+      this.tellNeedle(Turntable.NEEDLE.LIFTING);
+    });
   }
 
   /**
@@ -386,6 +429,28 @@ class Turntable {
     return () => {
       this.changeListeners = this.changeListeners.filter((l) => l !== listener);
     };
+  }
+
+  /**
+   * Listen to the needle going down and coming up.
+   *
+   * @param {Function} listener Called with a Turntable.NEEDLE.
+   * @returns {Function} Call it to stop listening.
+   */
+  onNeedle(listener) {
+    this.needleListeners.push(listener);
+    return () => {
+      this.needleListeners = this.needleListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /**
+   * Tell the listeners the needle is moving.
+   *
+   * @param {string} move A Turntable.NEEDLE.
+   */
+  tellNeedle(move) {
+    this.needleListeners.forEach((listener) => listener(move));
   }
 
   /**

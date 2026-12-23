@@ -54,8 +54,16 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   record at the album's pace, reaching the last groove at the album's end. A pause lifts it
   where it is and resuming sets it down there; at the album's end it lifts, hangs a moment,
   swings home and sets down on its rest. Another album sends it back to the first groove from
-  wherever it is. Raised, it is drawn a little bigger with its shadow further off. The music
-  does not yet wait for the needle (it starts and resumes as before).
+  wherever it is. Raised, it is drawn a little bigger with its shadow further off.
+- The needle's sounds are timed to the arm. Once the arm has cued over the first groove, the
+  turntable lowers the needle and starts the drop sound so its thump comes as the needle lands
+  (new cue `needleLandsSeconds` on the needle-drop sounds, 0.4 s for `needle-drop.wav`); the
+  music follows after the lead-in groove, as before. Resuming lowers the needle and the music
+  and crackle come back as it lands; pausing before then keeps them stopped. After the last
+  track the needle rides the run-out until the lift sound's needle-up moment, and the arm lifts
+  and goes home then. Listeners hear the needle's moves through `Turntable.onNeedle`.
+- `ArmTiming`: the arm's lift, lower, swing and hover times as one frozen value, built once and
+  handed to both the turntable and the arm so the sounds and the motion agree.
 - How far into the album the player is: `AlbumTimeline` lays the album's tracks end to end;
   `Turntable.albumTime` gives a player state's place in it; the view counts on from the last
   report by the clock. `SpotifyApiClient.getAlbumTracks` now gives each track's length.

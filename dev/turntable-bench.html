@@ -6,8 +6,10 @@
 <!--
   Turntable bench: the app's Turntable view (TurntableView with its ToneArm, PlatterMotor,
   PlatterRim, LabelStock, LabelPrinter), built from the app's own settings, driven by a stand-in
-  turntable and player instead of Spotify. The album is short, so the arm's whole crossing can be
-  watched: press "play album", then pause, resume, end, or play another.
+  turntable and player instead of Spotify, with no sounds. The stand-in turntable moves the needle
+  as the real one does: lowered once the arm has cued, the music after the lead-in, lowered on
+  resume with the music as it lands, lifted on pause and at the end. The album is short, so the
+  arm's whole crossing can be watched: press "play album", then pause, resume, end, or play another.
   Open http://127.0.0.1:8000/dev/turntable-bench.html with the repo served from its root.
 -->
 <link rel="stylesheet" href="../css/app.css">
@@ -34,6 +36,7 @@
 <script src="../js/album.js"></script>
 <script src="../js/album-end-guard.js"></script>
 <script src="../js/album-timeline.js"></script>
+<script src="../js/arm-timing.js"></script>
 <script src="../js/turntable.js"></script>
 <script src="../js/label-copy.js"></script>
 <script src="../js/label-stock.js"></script>
@@ -46,7 +49,11 @@
 <script>
   const c = VINYL_CONFIG;
   const S = Turntable.STATUS;
-  const SETUP_SECONDS = 3;     // the stand-in for setting the album up, before the music starts
+  const SETUP_SECONDS = 1;     // the stand-in for setting the album up
+  const LEAD_IN_SECONDS = 3.1; // from the needle landing to the music (the drop sound's cues)
+  const timing = new ArmTiming({
+    liftSeconds: c.armLiftSeconds, lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
+  });
   const ALBUMS = [
     { id: '1vz94WpXDVYIEGja8cjFNa', name: 'Blue', artist: 'Joni Mitchell', year: '1971' },
     { id: '0YZ6cqLTiwUJr2iOjo9y3g', name: 'Rain Dogs', artist: 'Tom Waits', year: '1985' },
@@ -56,10 +63,12 @@
 
   // A stand-in Turntable: its status, its album, and how far into the album a report is.
   const turntable = {
-    current: S.IDLE, currentAlbum: null, timeline: null, listeners: [],
+    current: S.IDLE, currentAlbum: null, timeline: null, listeners: [], needleListeners: [],
     status() { return this.current; },
     album() { return this.currentAlbum; },
     onChange(fn) { this.listeners.push(fn); },
+    onNeedle(fn) { this.needleListeners.push(fn); },
+    needle(move) { this.needleListeners.forEach((fn) => fn(move)); },
     set(status, album) { this.current = status; this.currentAlbum = album; this.listeners.forEach((fn) => fn(status, album)); },
     albumTime(state) {
       const elapsed = this.timeline && state ? this.timeline.elapsedSeconds(AlbumEndGuard.currentUris(state), state.position) : null;
@@ -93,7 +102,7 @@
     stop() { this.positionMs = this.elapsedMs(); this.paused = true; this.tracks = []; },
   };
 
-  new TurntableView({
+  window.view = new TurntableView({   // on window, to poke at from the console
     container: document.getElementById('turntable'),
     art: {
       deckImage: `../${c.turntableDeckImage}`, recordImage: `../${c.turntableRecordImage}`,
@@ -111,10 +120,7 @@
       strobe: { rowRadiiPx: c.strobeRowRadiiPx, centerDeg: c.strobeCenterDeg, rowDots: c.strobeRowDots,
         frozenDots: c.strobeFrozenDots, streakDots: c.strobeStreakDots },
     }),
-    arm: new ToneArm({
-      firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, liftSeconds: c.armLiftSeconds,
-      lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
-    }),
+    arm: new ToneArm({ firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, timing }),
     labelStock: new LabelStock({ labels: c.turntableLabels.map((l) => ({ ...l, image: `../${l.image}` })) }),
     labelPrinter: new LabelPrinter({
       layout: {
@@ -133,9 +139,11 @@
     fontsReady: document.fonts.ready,
   });
 
-  let setupTimer = null;
+  let timers = [];
+  const later = (seconds, fn) => timers.push(setTimeout(fn, seconds * 1000));
+  const cancelAll = () => { timers.forEach(clearTimeout); timers = []; };
   document.getElementById('play').onclick = () => {
-    clearTimeout(setupTimer);
+    cancelAll();
     player.stop();
     albumIndex = (albumIndex + 1) % ALBUMS.length;
     const album = ALBUMS[albumIndex];
@@ -143,19 +151,29 @@
     const tracks = [1, 2, 3].map((n) => ({ uri: `${album.id}:${n}`, seconds }));
     turntable.timeline = new AlbumTimeline(tracks);
     turntable.set(S.STARTING, album);
-    setupTimer = setTimeout(() => { turntable.set(S.PLAYING, album); player.start(tracks); }, SETUP_SECONDS * 1000);
+    const drop = Math.max(SETUP_SECONDS, timing.cueSeconds());
+    later(drop, () => turntable.needle(Turntable.NEEDLE.LOWERING));
+    later(drop + timing.lowerSeconds + LEAD_IN_SECONDS, () => { turntable.set(S.PLAYING, album); player.start(tracks); });
   };
   document.getElementById('pause').onclick = () => {
     if (turntable.status() !== S.PLAYING) return;
+    cancelAll();
     turntable.set(S.PAUSED, turntable.album());
-    player.pause();
+    turntable.needle(Turntable.NEEDLE.LIFTING);
+    if (!player.paused) player.pause();
   };
   document.getElementById('resume').onclick = () => {
     if (turntable.status() !== S.PAUSED) return;
     turntable.set(S.PLAYING, turntable.album());
-    player.resume();
+    turntable.needle(Turntable.NEEDLE.LOWERING);
+    later(timing.lowerSeconds, () => player.resume());
   };
-  const end = () => { player.stop(); turntable.set(S.ENDED, turntable.album()); };
+  const end = () => {
+    cancelAll();
+    player.stop();
+    turntable.set(S.ENDED, turntable.album());
+    turntable.needle(Turntable.NEEDLE.LIFTING);
+  };
   document.getElementById('end').onclick = () => { if (turntable.album()) end(); };
 
   // The player reports each new track, and the album ends after its last.

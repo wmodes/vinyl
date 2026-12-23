@@ -10,7 +10,7 @@
  * The view moves it by each frame's time and draws the arm at the pose it gives back.
  *
  * Usable in the browser as a plain script (defines the global ToneArm) and in Node for tests
- * (module.exports). Needs the global ValueCheck.
+ * (module.exports). Needs the globals ArmTiming and ValueCheck.
  */
 class ToneArm {
   /** The arm's rest, as the picture has it. */
@@ -20,21 +20,16 @@ class ToneArm {
    * @param {object} options
    * @param {number} options.firstGrooveDeg The arm's angle over the first groove (album's start).
    * @param {number} options.lastGrooveDeg Over the last groove (album's end).
-   * @param {number} options.liftSeconds The cue lever raising the arm all the way.
-   * @param {number} options.lowerSeconds The cue lever setting the needle down from all the way up.
-   * @param {number} options.swingSeconds Swinging the raised arm between rest and record.
-   * @param {number} options.hoverSeconds How long the raised arm hangs before it swings home.
+   * @param {ArmTiming} options.timing How long its moves take (shared with the turntable).
    * @param {boolean} [options.strict=false] Raise on bad values instead of warning.
    */
-  constructor({ firstGrooveDeg, lastGrooveDeg, liftSeconds, lowerSeconds, swingSeconds, hoverSeconds, strict = false }) {
+  constructor({ firstGrooveDeg, lastGrooveDeg, timing, strict = false }) {
     const angle = (value, name, fallback) => ValueCheck.number(value, { name: `ToneArm ${name}`, min: -180, max: 180, fallback, strict });
-    const time = (value, name, fallback) => ValueCheck.number(value, { name: `ToneArm ${name}`, min: 0, max: 10, fallback, strict });
     this.firstGrooveDeg = angle(firstGrooveDeg, 'firstGrooveDeg', 20.4);
     this.lastGrooveDeg = angle(lastGrooveDeg, 'lastGrooveDeg', 43.2);
-    this.liftSeconds = time(liftSeconds, 'liftSeconds', 0.4);
-    this.lowerSeconds = time(lowerSeconds, 'lowerSeconds', 1);
-    this.swingSeconds = time(swingSeconds, 'swingSeconds', 1.2);
-    this.hoverSeconds = time(hoverSeconds, 'hoverSeconds', 0.4);
+    this.timing = timing instanceof ArmTiming
+      ? timing
+      : ValueCheck.reject('ToneArm timing must be an ArmTiming', ArmTiming.FALLBACK, strict);
     this.strict = strict;
     this.angle = ToneArm.REST_DEG;
     this.raised = 0;       // 0: needle down (or arm on its rest); 1: all the way up
@@ -66,7 +61,7 @@ class ToneArm {
       return;
     }
     this.plan([
-      { kind: 'raise', to: 1 }, { kind: 'wait', seconds: this.hoverSeconds },
+      { kind: 'raise', to: 1 }, { kind: 'wait', seconds: this.timing.hoverSeconds },
       { kind: 'swing', to: ToneArm.REST_DEG }, { kind: 'raise', to: 0 },
     ]);
   }
@@ -155,9 +150,9 @@ class ToneArm {
       return move.seconds;
     }
     if (move.kind === 'swing') {
-      return move.to === from ? 0 : this.swingSeconds;
+      return move.to === from ? 0 : this.timing.swingSeconds;
     }
-    return (move.to > from ? this.liftSeconds : this.lowerSeconds) * Math.abs(move.to - from);
+    return (move.to > from ? this.timing.liftSeconds : this.timing.lowerSeconds) * Math.abs(move.to - from);
   }
 
   /** @returns {boolean} Whether the arm is over the grooves. */

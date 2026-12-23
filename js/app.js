@@ -4,7 +4,8 @@
  *
  * The parts: sign-in (SignInGuard), the Web API (SpotifyApiClient), this page as a Spotify
  * player (SpotifyPlaybackDevice), the record itself (Turntable, with AlbumEndGuard,
- * PlaybackSettingsKeeper and SoundEffects), the listening history (RecordKeeper) and past
+ * PlaybackSettingsKeeper, SoundEffects, and the ArmTiming it shares with the tone arm), the
+ * listening history (RecordKeeper) and past
  * searches (SearchKeeper), and the views (SearchBox, AlbumGrid, RecentsList, HomePanel,
  * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls, and TurntableView with its
  * PlatterMotor, PlatterRim, ToneArm, LabelStock and LabelPrinter), with OtherAlbumsFinder
@@ -154,12 +155,21 @@ class VinylApp {
       onEnd: (reason) => this.turntable.albumEnded(reason),
     });
     this.device.onStateChange((state) => guard.update(state));
+    // The tone arm's times, shared by the turntable (which times the needle sounds by them) and
+    // the arm in the view (which moves by them).
+    this.armTiming = new ArmTiming({
+      liftSeconds: config.armLiftSeconds,
+      lowerSeconds: config.armLowerSeconds,
+      swingSeconds: config.armSwingSeconds,
+      hoverSeconds: config.armHoverSeconds,
+    });
     this.turntable = new Turntable({
       device: this.device,
       api: this.api,
       guard,
       settingsKeeper,
       sounds: this.sounds,
+      armTiming: this.armTiming,
       needleDropDelayMs: Math.round(config.needleDropDelaySeconds * 1000),
       settingsWaitMs: config.settingsConfirmSeconds * 1000,
       scratchOnNext: config.scratchOnNext,
@@ -300,14 +310,7 @@ class VinylApp {
           streakDots: c.strobeStreakDots,
         },
       }),
-      arm: new ToneArm({
-        firstGrooveDeg: c.armFirstGrooveDeg,
-        lastGrooveDeg: c.armLastGrooveDeg,
-        liftSeconds: c.armLiftSeconds,
-        lowerSeconds: c.armLowerSeconds,
-        swingSeconds: c.armSwingSeconds,
-        hoverSeconds: c.armHoverSeconds,
-      }),
+      arm: new ToneArm({ firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, timing: this.armTiming }),
       labelStock: new LabelStock({ labels: c.turntableLabels }),
       labelPrinter: new LabelPrinter({
         layout: {

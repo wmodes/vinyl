@@ -8,10 +8,10 @@
  * it, its strobe dots streaking into rings as it comes up to speed (PlatterRim). The light's
  * reflection stays still while the record turns under it, shimmering a little, broken up by the
  * grooves (GrooveTexture). The tone arm (ToneArm) follows the album: cued over the first groove
- * while the album is set up, set down when the music starts, crossing the record at the album's
- * pace, lifted where it is for a pause and set down again to resume, and swung home at the end.
- * The album's pace comes from the player's reports (Turntable.albumTime), counted on between
- * them by the clock.
+ * while the album is set up; lowered and lifted as the turntable moves the needle (onNeedle),
+ * which times its sounds to the arm; crossing the record at the album's pace while it plays; and
+ * swung home when the needle comes up at the end. The album's pace comes from the player's
+ * reports (Turntable.albumTime), counted on between them by the clock.
  *
  * The whole deck is drawn at the pictures' own size and scaled to fit the panel. While the
  * panel is hidden the platter keeps turning but nothing is drawn, and a label waits to be
@@ -71,6 +71,7 @@ class TurntableView {
     this.build();
     fontsReady.then(() => { this.fontsLoaded = true; });
     turntable.onChange((status, album) => this.showStatus(status, album));
+    turntable.onNeedle((move) => this.moveNeedle(move));
     device.onStateChange((state) => this.hearPlayer(state));
     this.showStatus(turntable.status(), turntable.album());
     this.requestFrame((time) => this.frame(time));
@@ -220,8 +221,8 @@ class TurntableView {
   }
 
   /**
-   * Give the arm its order for a change of status: cue it while an album is set up, set it down
-   * when the music starts or resumes, lift it for a pause, send it home when the album is over.
+   * Give the arm its order for a change of status: cue it while an album is set up; send it
+   * home when the turntable gives up on one. (The needle's own moves come by moveNeedle.)
    *
    * @param {string|null} was The status before.
    * @param {string} status The status now.
@@ -232,13 +233,29 @@ class TurntableView {
     if (status === S.STARTING && (was !== S.STARTING || newAlbum)) {
       this.heard = null;
       this.arm.cue();
-    } else if (status === S.PLAYING && (was === S.STARTING || was === S.PAUSED)) {
-      this.arm.lower();
-    } else if (status === S.PAUSED && was !== S.PAUSED) {
-      this.arm.lift();
-    } else if ((status === S.ENDED || status === S.IDLE) && status !== was) {
+    } else if (status === S.IDLE && was !== S.IDLE) {
       this.heard = null;
       this.arm.goHome();
+    }
+  }
+
+  /**
+   * Move the arm as the turntable moves the needle: lower it; lift it where it is for a pause,
+   * or lift it and send it home once the album is over.
+   *
+   * @param {string} move A Turntable.NEEDLE.
+   */
+  moveNeedle(move) {
+    const S = Turntable.STATUS;
+    if (move === Turntable.NEEDLE.LOWERING) {
+      this.arm.lower();
+    } else if (move === Turntable.NEEDLE.LIFTING) {
+      if (this.status === S.ENDED || this.status === S.IDLE) {
+        this.heard = null;
+        this.arm.goHome();
+      } else {
+        this.arm.lift();
+      }
     }
   }
 

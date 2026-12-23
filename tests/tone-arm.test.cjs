@@ -5,9 +5,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 globalThis.ValueCheck = require('../js/value-check.js');
+globalThis.ArmTiming = require('../js/arm-timing.js');
 const ToneArm = require('../js/tone-arm.js');
 
-const SETTINGS = { firstGrooveDeg: 20, lastGrooveDeg: 40, liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.5 };
+const TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.5 });
+const SETTINGS = { firstGrooveDeg: 20, lastGrooveDeg: 40, timing: TIMING };
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} is not ${expected}`);
 
 /** An arm cued and set down on the first groove. */
@@ -181,10 +183,11 @@ test('a bad frame time counts as none', () => {
 
 test('bad settings fall back, each with a warning; strict raises', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
-  const arm = new ToneArm({ ...SETTINGS, liftSeconds: -1, swingSeconds: 'slow', firstGrooveDeg: 999 });
-  assert.equal(warn.mock.callCount(), 3);
+  const arm = new ToneArm({ ...SETTINGS, timing: { liftSeconds: 5 }, firstGrooveDeg: 999 });
+  assert.equal(warn.mock.callCount(), 2);
   arm.cue();
-  near(arm.move(0.4).raised, 1, 'default lift');
-  near(arm.move(1.2).angleDeg, 20.4, 'default first groove, after the default swing');
-  assert.throws(() => new ToneArm({ ...SETTINGS, hoverSeconds: 11, strict: true }), TypeError);
+  near(arm.move(ArmTiming.FALLBACK.liftSeconds).raised, 1, 'the fallback lift');
+  near(arm.move(ArmTiming.FALLBACK.swingSeconds).angleDeg, 20.4, 'the default first groove, after the fallback swing');
+  assert.throws(() => new ToneArm({ ...SETTINGS, timing: null, strict: true }), TypeError);
+  assert.throws(() => new ToneArm({ ...SETTINGS, lastGrooveDeg: 181, strict: true }), TypeError);
 });

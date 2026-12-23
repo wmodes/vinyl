@@ -326,10 +326,15 @@ const VINYL_SETTINGS = {
   // by. The control bar's volume turns all the sounds up and down with the music.
   //
   sounds: {
-    // Lowering the needle. musicStartsSeconds: the needle lands and the music starts.
-    // crackleStartsSeconds: the drop is past its loud part and the crackle starts.
+    // Lowering the needle. needleLandsSeconds: the needle touches the record (the thump); the
+    // tone arm is timed to set the needle down then. musicStartsSeconds: the lead-in groove is
+    // over and the music starts. crackleStartsSeconds: the drop is past its loud part and the
+    // crackle starts.
     needleDrop: [
-      { file: 'audio/needle-drop.wav', volumePercent: 100, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 },
+      {
+        file: 'audio/needle-drop.wav', volumePercent: 100,
+        needleLandsSeconds: 0.4, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5,
+      },
     ],
     // Lifting the needle after the last track: the needle rides the run-out groove, then lifts.
     // It plays as the music ends. needleUpSeconds: the needle leaves the record and the crackle
@@ -486,7 +491,10 @@ class VinylSettingsChecker {
     labelCopyrightZonePx: [114, 126],
     labelCopyrightSizesPx: [7, 5],
     sounds: {
-      needleDrop: [{ file: 'audio/needle-drop.wav', volumePercent: 100, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5 }],
+      needleDrop: [{
+        file: 'audio/needle-drop.wav', volumePercent: 100,
+        needleLandsSeconds: 0.4, musicStartsSeconds: 3.5, crackleStartsSeconds: 3.5,
+      }],
       needleLift: [{ file: 'audio/needle-lift.wav', volumePercent: 141, playFromSeconds: 0, needleUpSeconds: 6.6 }],
       crackle: [{ file: 'audio/crackle.wav', volumePercent: 100 }],
       scratch: [
@@ -513,7 +521,7 @@ class VinylSettingsChecker {
 
   /** The cue times each kind of sound needs, in seconds (see the sounds settings). */
   static SOUND_CUES = Object.freeze({
-    needleDrop: ['musicStartsSeconds', 'crackleStartsSeconds'],
+    needleDrop: ['needleLandsSeconds', 'musicStartsSeconds', 'crackleStartsSeconds'],
     needleLift: ['needleUpSeconds'],
     crackle: [],
     scratch: [],

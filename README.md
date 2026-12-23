@@ -57,7 +57,8 @@ for the album and put back after.
 - The Turntable panel: `TurntableView` draws the deck from above, with the album's record on
   the platter; `PlatterMotor` turns the platter, `PlatterRim` streaks its strobe dots as it
   spins, `GrooveTexture` draws the grooves, `ToneArm` moves the arm across the record as the
-  album plays (its place from `AlbumTimeline`), `LabelStock` picks the album's blank label, and
+  album plays (its place from `AlbumTimeline`; its times, shared with `Turntable` so the needle
+  sounds land with it, from `ArmTiming`), `LabelStock` picks the album's blank label, and
   `LabelPrinter` prints the album's `LabelCopy` on it.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: the artwork the app uses: the interface icons and logo
