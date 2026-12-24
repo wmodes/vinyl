@@ -90,6 +90,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   sounds. Play the next album, the same album again, pause, resume, or skip to the end.
 
 ### Changed
+- The tone arm picture's tube is more even in width and its edges smoother, the jagged edge
+  near the cartridge filled (`img/turntable/tone-arm-upscale.png`, from
+  `graphics/turntable/tone arm upscale.png`). `graphics/turntable/tone arm tube mask.png` is the
+  guide it was trimmed to: the arm's outline with a tube of one width along its curve.
 - The platter turns from the arm's cue until the arm goes home, so it has stopped before a record
   comes off. A newly chosen album's label is read while its record is on its way, and put on
   with it.
