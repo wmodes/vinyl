@@ -54,6 +54,8 @@ function makePanel({ storage = new FakeStorage(), hour = 9 } = {}) {
     greeting: element(),
     greetingBox: element(),
     card: { section: element(), label: element(), card: element(), cover: element(), name: element(), artist: element(), year: element() },
+    recents: element(),
+    recentsGrid: grid(),
     jumpBackIn: element(),
     jumpBackInGrid: grid(),
     otherAlbums: element(),
@@ -65,6 +67,8 @@ function makePanel({ storage = new FakeStorage(), hour = 9 } = {}) {
     greeting: page.greeting,
     greetingBox: page.greetingBox,
     turntableCard: page.card,
+    recents: page.recents,
+    recentsGrid: page.recentsGrid,
     jumpBackIn: page.jumpBackIn,
     jumpBackInGrid: page.jumpBackInGrid,
     otherAlbums: page.otherAlbums,
@@ -84,7 +88,7 @@ function makePanel({ storage = new FakeStorage(), hour = 9 } = {}) {
 }
 
 const visible = (el) => el.style.display !== 'none';
-const EMPTY = { album: null, onTurntable: false, jumpBackIn: [], hasHistory: false };
+const EMPTY = { album: null, onTurntable: false, recents: [], jumpBackIn: [], hasHistory: false };
 
 test('the greeting fits the hour', () => {
   const { panel, page } = makePanel({ hour: 15 });
@@ -98,13 +102,24 @@ test('a new listener sees the welcome, and no card or rows', () => {
   panel.showOtherAlbums([]);
   assert.equal(visible(page.welcome), true);
   assert.equal(visible(page.card.section), false);
+  assert.equal(visible(page.recents), false);
   assert.equal(visible(page.jumpBackIn), false);
   assert.equal(visible(page.otherAlbums), false);
 });
 
+test('the recents show in their row, which hides when there are none', () => {
+  const { panel, page } = makePanel();
+  panel.show({ ...EMPTY, album: RAIN_DOGS, recents: [RAIN_DOGS], hasHistory: true });
+  assert.deepEqual(page.recentsGrid.shown, [RAIN_DOGS]);
+  assert.equal(visible(page.recents), true);
+  panel.show(EMPTY);
+  assert.deepEqual(page.recentsGrid.shown, []);
+  assert.equal(visible(page.recents), false);
+});
+
 test('the album on the turntable shows on the card, which does not play it again', () => {
   const { panel, page, picked } = makePanel();
-  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });
+  panel.show({ album: RAIN_DOGS, onTurntable: true, recents: [], jumpBackIn: [], hasHistory: true });
   assert.equal(visible(page.card.section), true);
   assert.equal(page.card.label.textContent, 'On the turntable');
   assert.equal(page.card.name.textContent, 'Rain Dogs');
@@ -119,7 +134,7 @@ test('the album on the turntable shows on the card, which does not play it again
 
 test('before anything plays, the card offers the last album played', () => {
   const { panel, page, picked } = makePanel();
-  panel.show({ album: RAIN_DOGS, onTurntable: false, jumpBackIn: [], hasHistory: true });
+  panel.show({ album: RAIN_DOGS, onTurntable: false, recents: [], jumpBackIn: [], hasHistory: true });
   assert.equal(page.card.label.textContent, 'Last on the turntable');
   assert.equal(page.card.card.classList.contains('playable'), true);
   page.card.card.click();
@@ -128,7 +143,7 @@ test('before anything plays, the card offers the last album played', () => {
 
 test('the rows show when they have albums', () => {
   const { panel, page } = makePanel();
-  panel.show({ album: RAIN_DOGS, onTurntable: false, jumpBackIn: ['a', 'b'], hasHistory: true });
+  panel.show({ album: RAIN_DOGS, onTurntable: false, recents: [], jumpBackIn: ['a', 'b'], hasHistory: true });
   panel.showOtherAlbums(['c']);
   assert.deepEqual(page.jumpBackInGrid.shown, ['a', 'b']);
   assert.deepEqual(page.otherAlbumsGrid.shown, ['c']);
@@ -196,7 +211,7 @@ test('a bad fade delay falls back to 5 minutes, with a warning', (t) => {
 
 test('the card\'s title steps down a size for each step its length is past', () => {
   const { panel, page } = makePanel();
-  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });   // 9 characters
+  panel.show({ album: RAIN_DOGS, onTurntable: true, recents: [], jumpBackIn: [], hasHistory: true });   // 9 characters
   assert.equal(page.card.name.dataset.titleSize, '1');
   assert.equal(HomePanel.titleSize('Blue', [5, 10]), 0);
   assert.equal(HomePanel.titleSize('Bluer', [5, 10]), 0);
@@ -206,7 +221,7 @@ test('the card\'s title steps down a size for each step its length is past', () 
 
 test('the card takes its cover\'s color once the cover loads, asking for the pixels anonymously', () => {
   const { panel, page } = makePanel();
-  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });
+  panel.show({ album: RAIN_DOGS, onTurntable: true, recents: [], jumpBackIn: [], hasHistory: true });
   assert.equal(page.card.cover.crossOrigin, 'anonymous');
   assert.equal(page.card.card.style.getPropertyValue('--card-color'), '');
   page.card.cover.onload();
@@ -218,12 +233,12 @@ test('bad title steps fall back to the default, with a warning', (t) => {
   const { page } = makePanel();
   const panel = new HomePanel({
     greeting: page.greeting, greetingBox: page.greetingBox, turntableCard: page.card,
-    jumpBackIn: page.jumpBackIn, jumpBackInGrid: page.jumpBackInGrid, otherAlbums: page.otherAlbums,
+    recents: page.recents, recentsGrid: page.recentsGrid, jumpBackIn: page.jumpBackIn, jumpBackInGrid: page.jumpBackInGrid, otherAlbums: page.otherAlbums,
     otherAlbumsGrid: page.otherAlbumsGrid, welcome: page.welcome, welcomeCloser: page.closer,
     storage: new FakeStorage(), greetings: GREETINGS, labels: LABELS, onPick: () => {},
     coverColors: { colorOf: () => '' }, titleSizeStepsChars: [10, 5],
   });
-  panel.show({ album: RAIN_DOGS, onTurntable: true, jumpBackIn: [], hasHistory: true });
+  panel.show({ album: RAIN_DOGS, onTurntable: true, recents: [], jumpBackIn: [], hasHistory: true });
   assert.equal(page.card.name.dataset.titleSize, '0');   // 9 characters, under the default 12
   assert.equal(warn.mock.callCount(), 1);
 });

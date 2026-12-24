@@ -1,7 +1,9 @@
 /**
  * HomePanel: the home page, a shelf: a greeting for the time of day; the album on the turntable
- * (or, before one plays, the last one played); "Jump back in" (most-played albums no longer in
- * the recents); and "Other albums" (by the artists played lately). New listeners, with nothing
+ * (or, before one plays, the last one played); "Recents" (the albums played lately, which the
+ * stylesheet shows only on narrow screens, where the side panel's list is hidden); "Jump back in"
+ * (most-played albums no longer in the recents); and "Other albums" (by the artists played
+ * lately). New listeners, with nothing
  * played yet, see a welcome instead; they can close it, and it stays closed on later visits
  * (remembered in the storage it is handed).
  *
@@ -24,6 +26,8 @@ class HomePanel {
    *   against (CoverColorPicker).
    * @param {number[]} options.titleSizeStepsChars Title lengths at which the card's title steps
    *   down a size (see titleSize).
+   * @param {HTMLElement} options.recents The "Recents" section.
+   * @param {AlbumGrid} options.recentsGrid Shows "Recents".
    * @param {HTMLElement} options.jumpBackIn The "Jump back in" section.
    * @param {AlbumGrid} options.jumpBackInGrid Shows "Jump back in".
    * @param {HTMLElement} options.otherAlbums The "Other albums" section.
@@ -38,7 +42,8 @@ class HomePanel {
    * @param {Function} [options.setTimer] setTimeout, injectable for tests.
    */
   constructor({
-    greeting, greetingBox, turntableCard, jumpBackIn, jumpBackInGrid, otherAlbums, otherAlbumsGrid,
+    greeting, greetingBox, turntableCard, recents, recentsGrid, jumpBackIn, jumpBackInGrid,
+    otherAlbums, otherAlbumsGrid,
     welcome, welcomeCloser, storage, greetings, labels, onPick, coverColors, titleSizeStepsChars,
     now = () => new Date(), setTimer = (fn, ms) => setTimeout(fn, ms),
   }) {
@@ -50,6 +55,8 @@ class HomePanel {
     this.greetingBox = greetingBox;
     this.setTimer = setTimer;
     this.turntableCard = turntableCard;
+    this.recents = recents;
+    this.recentsGrid = recentsGrid;
     this.jumpBackIn = jumpBackIn;
     this.jumpBackInGrid = jumpBackInGrid;
     this.otherAlbums = otherAlbums;
@@ -78,13 +85,16 @@ class HomePanel {
    *   for none.
    * @param {boolean} shelf.onTurntable Whether that album is on the turntable now (otherwise the
    *   card offers to play it).
+   * @param {Album[]} shelf.recents
    * @param {Album[]} shelf.jumpBackIn
    * @param {boolean} shelf.hasHistory Whether the listener has played anything (otherwise the
    *   welcome shows, unless closed).
    */
-  show({ album, onTurntable, jumpBackIn, hasHistory }) {
+  show({ album, onTurntable, recents, jumpBackIn, hasHistory }) {
     this.greeting.textContent = HomePanel.greetingFor(this.now().getHours(), this.greetings);
     this.showCard(album, onTurntable);
+    this.recentsGrid.show(recents);
+    HomePanel.reveal(this.recents, recents.length > 0);
     this.jumpBackInGrid.show(jumpBackIn);
     HomePanel.reveal(this.jumpBackIn, jumpBackIn.length > 0);
     HomePanel.reveal(this.welcome, !hasHistory && !this.welcomeClosed);

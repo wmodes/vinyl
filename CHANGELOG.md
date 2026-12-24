@@ -97,8 +97,24 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pretend Spotify player playing a short album in silence, and the real handling and needle
   sounds. Play the next album, the same album again, pause, resume, skip to the next track, or
   skip to the end.
+- A phone layout, for windows under 700px wide (the page now has a viewport tag, so phones lay it
+  out at their own width). The side panel folds into a bar of its buttons above the player bar;
+  its logo, tagline and recents are hidden, and Home shows the recents as a "Recents" row
+  (`HomePanel`'s `recents` and `recentsGrid`) under the turntable. The player bar stacks what is
+  playing, the buttons and the progress line, with no volume slider or times. The Turntable view
+  fits between the search bar and the button bar. Stylesheet settings `--player-bar-height`,
+  `--narrow-button-bar-height`, `--narrow-player-bar-height`.
 
 ### Changed
+- Home's turntable row is as tall as lets the card and the small turntable sit side by side,
+  between `--shelf-turntable-min-height` and `--shelf-turntable-max-height`, worked out from the
+  row's own width; it stacked too soon in wide windows, as its height grew with the window. The
+  deck's shape is the stylesheet's `--deck-shape`; the Turntable view no longer sets
+  `--deck-aspect-ratio`. The card's title is capped by its room, so a long word shrinks rather
+  than breaking.
+- When the row is too narrow for both, the small turntable sits centered below the card, as big
+  as the row's most height allows; the card is only as tall as its contents, and keeps its cover
+  (at most 40% of its width) beside the title, which no longer moves under the cover.
 - The page's content stops 24px from the window's right edge (it was 8px), so the small turntable
   and the search bar do not crowd it.
 - The "On the turntable" card is the turntable row's height, its cover filling it, and takes the

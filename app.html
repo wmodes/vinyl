@@ -2,6 +2,7 @@
 <html lang="en" dir="ltr">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Spotify Vinyl Player</title>
     <link rel="stylesheet" href="css/app.css">
     <!-- Our classes, in dependency order; all deferred so they run in this order after the page
@@ -225,7 +226,8 @@
                 <p class="welcome-message sign-in-text"></p>
                 <button class="sign-in-button" type="button"></button>
               </div>
-              <!-- The shelf (HomePanel): the album on the turntable, then "Other albums" and "Jump back in". -->
+              <!-- The shelf (HomePanel): the album on the turntable, then "Recents" (narrow screens
+                   only), "Other albums" and "Jump back in". -->
               <div id="shelf-turntable" class="shelf-section" style="display:none">
                 <div class="turntable-card">
                   <img class="turntable-card-cover" alt="">
@@ -237,6 +239,16 @@
                 </div>
                 <!-- DeckMover puts the turntable here, small and working, while Home shows. -->
                 <div id="shelf-deck" class="shelf-deck" title="Turntable View"></div>
+              </div>
+              <!-- The side panel's recents, as a row: the stylesheet shows it only on narrow screens. -->
+              <div class="narrow-only">
+                <div id="recents-row" class="shelf-section" style="display:none">
+                  <h2 class="main-panel-title-2">
+                    <span class="title">Recents</span>
+                  </h2>
+                  <div id="recents-row-list" class="shelf-row">
+                  </div>
+                </div>
               </div>
               <div id="other-albums" class="shelf-section" style="display:none">
                   <h2 class="main-panel-title-2">

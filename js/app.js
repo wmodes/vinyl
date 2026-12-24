@@ -223,6 +223,8 @@ class VinylApp {
         artist: card.querySelector('.turntable-card-artist'),
         year: card.querySelector('.turntable-card-year'),
       },
+      recents: doc.getElementById('recents-row'),
+      recentsGrid: new AlbumGrid({ container: doc.getElementById('recents-row-list'), onPick: pick }),
       jumpBackIn: doc.getElementById('throwbacks'),
       jumpBackInGrid: new AlbumGrid({ container: doc.getElementById('throwback-list'), onPick: pick, showYear: false }),
       otherAlbums: doc.getElementById('other-albums'),
@@ -402,6 +404,7 @@ class VinylApp {
     this.home.show({
       album: onTurntable || recents[0] || null,
       onTurntable: Boolean(onTurntable),
+      recents,
       jumpBackIn: this.records.jumpBackIn(this.config.jumpBackInAlbumCount),
       hasHistory: recents.length > 0,
     });

@@ -3,10 +3,25 @@
   /* How long the turntable takes to grow from its spot on Home into the Turntable panel, or
      shrink back. Longer is a slower, grander move; shorter is snappier. */
   --deck-move-seconds: .45s;
-  /* The height of the home page's turntable row: the "On the turntable" card and the small
-     turntable beside it, which grows with the window between the two limits. Taller makes the
-     card's cover and the turntable bigger; the card gives up width to the turntable. */
-  --shelf-turntable-height: clamp(240px, 24vw, 400px);
+  /* The home page's turntable row (the "On the turntable" card and the small turntable beside
+     it) is as tall as lets the two sit side by side, between these limits. A higher least height
+     makes them bigger in narrow windows but stacks them sooner; a higher most height lets them
+     grow bigger in wide windows. */
+  --shelf-turntable-min-height: 200px;
+  --shelf-turntable-max-height: 400px;
+  /* The least room the card keeps beside its cover for the title. Wider keeps the title roomier
+     but makes the row shorter and stacks it sooner. */
+  --turntable-card-title-min-width: 240px;
+  /* The deck picture's shape, its width over its height (img/turntable/turntable-upscale.png,
+     1624 by 1264). Change it with the picture. */
+  --deck-shape: 1.2848;
+  /* The player bar's height at the foot of the page; the main column ends above it. Taller
+     gives the bar more room and the page less. Narrow screens use their own, below. */
+  --player-bar-height: 100px;
+  /* On narrow screens: the bar of buttons above the player bar (the side panel's buttons), and
+     the compact player bar's height. Taller gives them more room and the page less. */
+  --narrow-button-bar-height: 56px;
+  --narrow-player-bar-height: 112px;
   --background-noise: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc1IiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxwYXRoIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iLjA1IiBkPSJNMCAwaDMwMHYzMDBIMHoiLz48L3N2Zz4=);
   --buddy-feed-width: 270px;
   --scrollbar-vertical-size: 16px;
@@ -112,14 +127,14 @@ div, nav {
   padding: .5rem 1.5rem .5rem .5rem;   /* a wider margin on the right, where the page ends */
   -webkit-overflow-scrolling: touch;
   -ms-overflow-style: none;
-  height: calc(100% - 100px);
+  height: calc(100% - var(--player-bar-height));
 }
 
 /* desktop: fixed at bottom of screen */
 #player-panel {
   position: fixed;
   bottom: 0;
-  height: 100px;
+  height: var(--player-bar-height);
   width: 100%;
   /* border: solid 1px red; */
   z-index: 4;
@@ -689,26 +704,43 @@ button[data-ctr="turntable"] {
   height: 0 !important;   /* beats the measured height HomePanel sets just before */
 }
 
-/* The home page's turntable row, --shelf-turntable-height tall: the card, then the turntable
-   itself beside it, small and working (DeckMover puts it in #shelf-deck while Home shows). The
-   turntable is the row's height and the deck picture's shape (--deck-aspect-ratio, which the
-   Turntable view sets); the card takes the rest of the width. Nothing inside the turntable sizes
-   its box, so it is the same size however Home is reached. Clicking it opens the Turntable
-   panel. A record carried off is clipped at its edge, so it does not slide over the card. */
+/* The home page's turntable row: the card, then the turntable itself beside it, small and
+   working (DeckMover puts it in #shelf-deck while Home shows). Both are --shelf-turntable-height
+   tall: as tall as lets them sit side by side in the row's width (100cqi), between
+   --shelf-turntable-min-height and --shelf-turntable-max-height. Side by side they take the
+   card (its padding, its cover as tall as the row less that padding, a gap, then
+   --turntable-card-title-min-width for the title), the gap between them, and the turntable (the
+   row's height by --deck-shape): height × (1 + shape) + 48px + the title's room, less a pixel for
+   rounding. The card takes whatever width is left. When even the least height does not fit,
+   the turntable wraps below the card, which then takes the whole width.
+   Nothing inside the turntable sizes its box, so it is the same size however Home is reached.
+   Clicking it opens the Turntable panel. A record carried off is clipped at its edge, so it
+   does not slide over the card. A card whose title needs more height grows taller. */
 #shelf-turntable {
   display: flex;
+  flex-wrap: wrap;
   gap: 24px;
-  height: var(--shelf-turntable-height);
+  container-type: inline-size;
+}
+
+#shelf-turntable > * {
+  --shelf-turntable-height: clamp(
+    var(--shelf-turntable-min-height),
+    (100cqi - 49px - var(--turntable-card-title-min-width)) / (1 + var(--deck-shape)),
+    var(--shelf-turntable-max-height));
 }
 
 #shelf-turntable > .turntable-card {
-  flex: 1 1 auto;
-  min-width: 0;
+  flex: 1 1 0;
+  min-height: var(--shelf-turntable-height);
+  min-width: min(100%, calc(var(--shelf-turntable-height) + 24px + var(--turntable-card-title-min-width)));
 }
 
 .shelf-deck {
   flex: none;
-  height: 100%;
+  height: var(--shelf-turntable-height);
+  max-width: 100%;
+  overflow: hidden;
   cursor: pointer;
 }
 
@@ -718,8 +750,39 @@ button[data-ctr="turntable"] {
 
 .shelf-deck > #turntable {
   height: 100%;
-  aspect-ratio: var(--deck-aspect-ratio, 4 / 3);   /* until the deck picture has loaded */
+  max-width: 100%;
+  aspect-ratio: var(--deck-shape);
   overflow: hidden;
+}
+
+/* The row too narrow for the card and the turntable side by side even at the least height (the
+   least height by 1 + --deck-shape, plus 49px and --turntable-card-title-min-width: a container
+   query cannot read custom properties, so this follows --shelf-turntable-min-height,
+   --turntable-card-title-min-width and --deck-shape). The card and the turntable, now one above
+   the other, need not match heights. The card is only as tall as its contents, and its cover
+   takes at most 40% of its inside width, never more than it would beside the turntable, so the
+   title keeps room beside it (and shrinks to fit that room). The turntable is centered, as big
+   as the row's most height allows, and no wider than the row. */
+@container (width < 745px) {
+  #shelf-turntable > .turntable-card {
+    min-height: 0;
+  }
+
+  #shelf-turntable > .turntable-card > .turntable-card-cover {
+    width: min(calc(var(--shelf-turntable-height) - 48px), 40%);
+    height: auto;
+  }
+
+  #shelf-turntable > .shelf-deck {
+    height: auto;
+    width: min(100%, calc(var(--shelf-turntable-max-height) * var(--deck-shape)));
+    margin-inline: auto;
+  }
+
+  #shelf-turntable > .shelf-deck > #turntable {
+    width: 100%;
+    height: auto;
+  }
 }
 
 /* The album on the turntable (or the last one played), as Spotify's album header: the card is
@@ -748,7 +811,8 @@ button[data-ctr="turntable"] {
 }
 
 .turntable-card-cover {
-  height: 100%;   /* the card's height, inside its padding */
+  height: calc(var(--shelf-turntable-height) - 48px);   /* the row's height, inside the card's padding */
+  max-width: 100%;
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 4px;
@@ -756,8 +820,12 @@ button[data-ctr="turntable"] {
   flex: none;
 }
 
+/* The card's words; the title's size is capped by their width (cqi), so a long word shrinks to
+   fit rather than breaking. */
 .turntable-card-info {
+  flex: 1 1 auto;
   min-width: 0;
+  container-type: inline-size;
 }
 
 /* "On the turntable" or "Last on the turntable", where Spotify says "Album". */
@@ -770,7 +838,7 @@ button[data-ctr="turntable"] {
    turntableTitleSizeStepsChars: 0 for the shortest titles, up to 3); lines of balanced length. */
 .turntable-card-name {
   margin: 8px 0;
-  font-size: 3.5rem;
+  font-size: min(3.5rem, 18cqi);
   font-weight: 900;
   line-height: 1.05;
   letter-spacing: -.04em;
@@ -779,9 +847,9 @@ button[data-ctr="turntable"] {
   overflow-wrap: break-word;
 }
 
-.turntable-card-name[data-title-size="1"] { font-size: 2.5rem; }
-.turntable-card-name[data-title-size="2"] { font-size: 2rem; letter-spacing: -.02em; }
-.turntable-card-name[data-title-size="3"] { font-size: 1.5rem; letter-spacing: -.01em; }
+.turntable-card-name[data-title-size="1"] { font-size: min(2.5rem, 18cqi); }
+.turntable-card-name[data-title-size="2"] { font-size: min(2rem, 18cqi); letter-spacing: -.02em; }
+.turntable-card-name[data-title-size="3"] { font-size: min(1.5rem, 18cqi); letter-spacing: -.01em; }
 
 /* One line: the artist in white, then " • year" in grey. */
 .turntable-card-meta {
@@ -1178,8 +1246,9 @@ body.signed-out #right-panel {
  * scaled down as a whole.
  */
 #turntable {
-  /* The panel's height: the window less the control bar, the search bar and the padding. */
-  height: calc(100vh - 100px - 50px - 1rem);
+  /* The panel's height: the window less the control bar, the search bar and the padding (and,
+     on narrow screens, the button bar: --page-bars-extra-height). */
+  height: calc(100vh - var(--player-bar-height) - var(--page-bars-extra-height, 0px) - 50px - 1rem);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1305,4 +1374,135 @@ body.signed-out #right-panel {
     calc(6px + 16px * var(--arm-raised))
     calc(3px + 7px * var(--arm-raised))
     rgba(0, 0, 0, calc(.35 - .05 * var(--arm-raised))));
+}
+
+/* ------------------------------------------------------------------
+ * Narrow screens (phones): windows under 700px wide. A media query cannot read custom
+ * properties, so the width is written here. Wider makes more windows use this layout.
+ * The side panel folds into a bar of its buttons above the player bar; its logo, tagline and
+ * recents are hidden (Home shows the recents as a row instead). The player bar stacks: what is
+ * playing across the width, the buttons centered under it, then the progress line; no volume
+ * slider, since a phone has its own volume buttons.
+ * ------------------------------------------------------------------ */
+
+/* Shown only on narrow screens (Home's "Recents" row). */
+.narrow-only {
+  display: none;
+}
+
+@media (width < 700px) {
+  :root {
+    --player-bar-height: var(--narrow-player-bar-height);
+    --page-bars-extra-height: var(--narrow-button-bar-height);
+  }
+
+  .narrow-only {
+    display: block;
+  }
+
+  #left-panel {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: var(--player-bar-height);
+    height: var(--narrow-button-bar-height);
+    min-width: 0;
+    padding: 0 16px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    z-index: 4;
+    border-top: 1px solid var(--decorative-subdued);
+  }
+
+  #branding-panel,
+  #recents-panel {
+    display: none;
+  }
+
+  /* All the buttons in one line, spread across the bar. */
+  #control-panel {
+    flex-direction: row;
+    justify-content: space-around;
+    width: 100%;
+  }
+
+  #control-panel > .panel-buttons,
+  #control-panel > .control-buttons {
+    display: contents;
+  }
+
+  /* The spare, empty button would take a place in the line and push it off center. */
+  #control-panel [data-ctr="something"] {
+    display: none;
+  }
+
+  /* Each icon centered in its button: they differ in size, and a larger one would ride high.
+     The side panel's nudges for the Browse and Turntable icons are not needed here. */
+  #control-panel button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    margin: 0;
+  }
+
+  #right-panel {
+    height: calc(100% - var(--player-bar-height) - var(--narrow-button-bar-height));
+    padding: .5rem 1rem;
+  }
+
+  /* Signed out there are no buttons, so no bar. */
+  body.signed-out #left-panel {
+    display: none;
+  }
+
+  /* The stacked player bar: what is playing, the buttons, the progress line, and a message under
+     that when there is one. */
+  .turntable-controls {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+    align-content: center;
+    gap: 6px;
+    padding: 0 12px;
+  }
+
+  .tc-middle {
+    display: contents;
+  }
+
+  .tc-now-playing {
+    grid-row: 1;
+    grid-column: 1;
+  }
+
+  .tc-buttons {
+    grid-row: 2;
+    grid-column: 1;
+    justify-self: center;
+  }
+
+  .tc-progress {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .tc-message {
+    grid-row: 4;
+    grid-column: 1;
+    padding-bottom: 0;
+  }
+
+  .tc-cover {
+    width: 40px;
+    height: 40px;
+  }
+
+  .tc-album,
+  .tc-time,
+  .tc-right {
+    display: none;
+  }
 }
