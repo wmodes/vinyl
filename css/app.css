@@ -102,11 +102,12 @@ div, nav {
   /* overflow: hidden; */
 }
 
+/* The side panel's buttons, all in one line: the panel buttons, then the control buttons, as
+   far apart as the buttons in each group. */
 #control-panel {
   display: flex;
-  flex-direction: column;
-  width: calc(100% - 50px);
-  gap: 10px;
+  flex-direction: row;
+  gap: 20px;
 }
 
 #recent-list {
@@ -1449,11 +1450,6 @@ body.signed-out #right-panel {
   #control-panel > .panel-buttons,
   #control-panel > .control-buttons {
     display: contents;
-  }
-
-  /* The spare, empty button would take a place in the line and push it off center. */
-  #control-panel [data-ctr="something"] {
-    display: none;
   }
 
   /* Each icon centered in its button: they differ in size, and a larger one would ride high.

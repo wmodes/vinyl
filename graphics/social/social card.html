@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!--
+  The link-preview card (Facebook's og:image, Twitter/X's twitter:image), 1200 by 630: the logo
+  and the tagline on the app's dark background, and the Turntable view playing a record.
+  "deck capture.png" is a screenshot of the Turntable view (dev/turntable-bench.html, at double
+  size, the record turned so its label reads upright). To remake the card, open this page in a
+  1200x630 window and screenshot it to img/social-card.jpg.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spotify Vinyl: link-preview card</title>
+<style>
+  html, body {
+    margin: 0;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #121212;
+    font-family: "Helvetica Neue", helvetica, arial, sans-serif;
+    color: #fff;
+  }
+
+  .card {
+    display: flex;
+    width: 1200px;
+    height: 630px;
+  }
+
+  /* The words: the logo, then the tagline, in the column the deck leaves. */
+  .words {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 36px;
+    padding: 0 40px 0 48px;
+  }
+
+  .logo {
+    width: 300px;
+  }
+
+  .tagline {
+    margin: 0;
+    font-size: 27px;
+    line-height: 1.3;
+    font-weight: 500;
+    color: #e6e6e6;
+  }
+
+  .tagline strong {
+    color: #fff;
+  }
+
+  /* The deck, the card's height; the capture's last few pixels (the page below the view) are
+     cut off at the bottom. */
+  .deck {
+    flex: none;
+    height: 630px;
+    overflow: hidden;
+  }
+
+  .deck img {
+    display: block;
+    height: 640px;
+  }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="words">
+      <img class="logo" src="../spotify vinyl logo.svg" alt="Spotify Vinyl">
+      <p class="tagline">Want to listen to your favorite song on repeat? <strong>Too bad.</strong>
+        With Spotify Vinyl you can only listen to whole albums, start to finish, complete with
+        vinyl effects.</p>
+    </div>
+    <div class="deck"><img src="deck capture.png" alt=""></div>
+  </div>
+</body>
+</html>

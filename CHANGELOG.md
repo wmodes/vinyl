@@ -4,6 +4,19 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.4.1] - 2026-12-23
+
+### Changed
+- Link previews (Facebook, Twitter/X) and a new plain description tag carry the app's tagline
+  ("Want to listen to your favorite song on repeat? Too bad. ..."); the old text offered
+  playlists. Their image is a new card, `img/social-card.jpg` (1200×630, with alt text): the logo
+  and tagline beside the Turntable view playing a record. Its layout and the deck capture are in
+  `graphics/social/`; the old photo, which was declared at the wrong size, moved there too.
+- The side panel's buttons sit in one line.
+
+### Removed
+- The side panel's empty spare button.
+
 ## [v1.4] - 2026-12-23
 
 ### Added
@@ -362,6 +375,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.4.1]: https://github.com/wmodes/vinyl/releases/tag/v1.4.1
 [v1.4]: https://github.com/wmodes/vinyl/releases/tag/v1.4
 [v1.3]: https://github.com/wmodes/vinyl/releases/tag/v1.3
 [v1.2]: https://github.com/wmodes/vinyl/releases/tag/v1.2
