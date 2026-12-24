@@ -248,7 +248,15 @@ class VinylApp {
       },
       onShow: (name) => this.panelShown(name),
       // Changing panels animates the turntable between its places, where the browser can.
-      transition: (change) => (doc.startViewTransition ? doc.startViewTransition(change) : change()),
+      transition: (change) => {
+        if (!doc.startViewTransition) {
+          change();
+          return;
+        }
+        // A change made before the last one's animation ends skips that animation, whose ready
+        // promise then fails; the change itself is still made, so that is not a problem.
+        doc.startViewTransition(change).ready.catch(() => {});
+      },
     });
     this.searchBox = new SearchBox({
       input: doc.querySelector('.search-field'),
@@ -454,6 +462,10 @@ class VinylApp {
    * @param {string} query The words searched for.
    */
   showResults(albums, query) {
+    if (this.debugLog) {
+      // How many, not what was searched for; a failed request has its own line already.
+      this.debugLog.add(`Search: ${albums.length} album${albums.length === 1 ? '' : 's'} found`);
+    }
     this.searches.add(query, albums);
     this.browse.showResults(albums);
     this.panels.show('albums');

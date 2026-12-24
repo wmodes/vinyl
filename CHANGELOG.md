@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.4.2] - 2026-12-23
+
+### Changed
+- The debug log (`?debug`) says more about requests that go wrong: a Spotify request that could
+  not be sent gives the browser's reason (for example "Failed to fetch"); a refusal Spotify
+  explains in plain text rather than JSON keeps its explanation (as "the user may not be
+  registered", for a listener the app's Spotify settings do not let in); a sound file that did
+  not load gives its status or error; and each search adds a line with how many albums it found
+  (the count only, not the words). Mutation checks: 7 of 7 caught.
+
+### Fixed
+- Switching panels again before the last switch's animation had finished left a "Failed
+  promise: AbortError" line in the debug log; the skipped animation is now expected.
+
 ## [v1.4.1] - 2026-12-23
 
 ### Changed
@@ -375,6 +389,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.4.2]: https://github.com/wmodes/vinyl/releases/tag/v1.4.2
 [v1.4.1]: https://github.com/wmodes/vinyl/releases/tag/v1.4.1
 [v1.4]: https://github.com/wmodes/vinyl/releases/tag/v1.4
 [v1.3]: https://github.com/wmodes/vinyl/releases/tag/v1.3

@@ -143,10 +143,18 @@ test('a failed request warns with status and endpoint, without the query', async
   assert.equal(warn.mock.calls[0].arguments[0], 'Spotify PUT /me/player/play failed: 403');
 });
 
-test('a request that cannot be sent reports status 0', async (t) => {
-  t.mock.method(console, 'warn', () => {});
-  const { api } = makeClient({ fetchFn: fakeFetch(new Error('offline')) });
-  assert.deepEqual(await api.request('GET', '/me/player'), { ok: false, status: 0, data: null });
+test('a request that cannot be sent reports status 0, and warns with the browser\'s reason', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { api } = makeClient({ fetchFn: fakeFetch(new TypeError('Failed to fetch')) });
+  assert.deepEqual(await api.request('GET', '/me/player?market=US'), { ok: false, status: 0, data: null });
+  assert.equal(warn.mock.calls[0].arguments[0], 'Spotify GET /me/player could not be sent: Failed to fetch');
+});
+
+test('a request that cannot be sent for no stated reason says so', async (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const { api } = makeClient({ fetchFn: fakeFetch(new Error('')) });
+  await api.request('GET', '/me/player');
+  assert.equal(warn.mock.calls[0].arguments[0], 'Spotify GET /me/player could not be sent: unknown reason');
 });
 
 test('without a token: no request, onSignedOut is called', async (t) => {
@@ -308,11 +316,11 @@ test('searchArtistAlbums: a bad ID or name sends nothing; a failure or odd reply
   assert.deepEqual(await api.searchArtistAlbums(ALBUM, 'Waits', 30), []);
 });
 
-test('a failed request\'s warning carries Spotify\'s own reason, when it gives one', async (t) => {
+test('a failed request\'s warning carries Spotify\'s own reason, when it gives one, in JSON or plain text', async (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const fetchFn = fakeFetch(
     { status: 403, json: { error: { status: 403, message: 'Player command failed: Restriction violated', reason: 'UNKNOWN' } } },
-    { status: 403, text: 'not json' },
+    { status: 403, text: 'Check settings on developer.spotify.com/dashboard, the user may not be registered.\nmore' },
     { status: 404, json: { error: { status: 404, message: 'Device not found' } } },
     { status: 429, json: { error: { status: 429, message: ' ', reason: 'RATE' } } },
   );
@@ -323,7 +331,7 @@ test('a failed request\'s warning carries Spotify\'s own reason, when it gives o
   await api.getPlaybackState();
   const said = warn.mock.calls.map((call) => call.arguments[0]);
   assert.match(said[0], /failed: 403 \(Player command failed: Restriction violated, UNKNOWN\)$/);
-  assert.match(said[1], /failed: 403$/);
+  assert.equal(said[1], 'Spotify GET /me/player failed: 403 (Check settings on developer.spotify.com/dashboard, the user may not be registered.)');
   assert.match(said[2], /failed: 404 \(Device not found\)$/);
   assert.match(said[3], /failed: 429 \(RATE\)$/);
 });

@@ -268,7 +268,8 @@ class SpotifyApiClient {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
     } catch (err) {
-      return this.failure(`Spotify ${endpoint} could not be sent`, 0);
+      // The browser's reason (offline, or blocked by an extension), never the listener's data.
+      return this.failure(`Spotify ${endpoint} could not be sent: ${SpotifyApiClient.reasonOf(err)}`, 0);
     }
     if (!response.ok) {
       const why = SpotifyApiClient.errorReason(await response.text());
@@ -297,19 +298,36 @@ class SpotifyApiClient {
   /**
    * Spotify's own explanation of a failed request, from its reply: its message, and its reason
    * code when it gives one (for example "Player command failed: Restriction violated, UNKNOWN").
+   * Some refusals come as plain text instead (a listener the app's Spotify settings do not let
+   * in gets "Check settings on developer.spotify.com/dashboard, the user may not be
+   * registered."); then its first line.
    *
    * @param {string} text The reply's body.
    * @returns {string} '' when the reply does not say.
    */
   static errorReason(text) {
     const data = SpotifyApiClient.parseJson(text);
-    const error = data && typeof data.error === 'object' && data.error !== null ? data.error : null;
+    if (data === null) {
+      return typeof text === 'string' ? text.trim().split('\n')[0].trim() : '';
+    }
+    const error = typeof data.error === 'object' && data.error !== null ? data.error : null;
     if (!error) {
       return '';
     }
     return [error.message, error.reason]
       .filter((part) => typeof part === 'string' && part.trim() !== '')
       .join(', ');
+  }
+
+  /**
+   * Why a request could not be sent, as the browser says (for example "Failed to fetch").
+   *
+   * @param {*} err What fetch threw.
+   * @returns {string} 'unknown reason' when it says nothing.
+   */
+  static reasonOf(err) {
+    const text = err && typeof err.message === 'string' ? err.message : String(err || '');
+    return text.trim() === '' ? 'unknown reason' : text;
   }
 
   /**

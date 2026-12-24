@@ -83,11 +83,12 @@ class SoundEffects {
       try {
         const response = await this.fetchFn(file);
         if (!response.ok) {
-          throw new Error(String(response.status));
+          throw new Error(`status ${response.status}`);
         }
         this.buffers.set(file, await context.decodeAudioData(await response.arrayBuffer()));
       } catch (err) {
-        console.warn(`SoundEffects: ${file} could not be loaded; it will be silent.`);
+        const why = err && err.message ? err.message : String(err);
+        console.warn(`SoundEffects: ${file} could not be loaded (${why}); it will be silent.`);
       }
     }));
   }

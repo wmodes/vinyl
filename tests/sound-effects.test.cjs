@@ -100,6 +100,7 @@ test('a file that did not load stays silent, with a warning at load', async (t) 
   const warn = t.mock.method(console, 'warn', () => {});
   const { effects, context } = await makeSounds({ missing: ['drop.wav'] });
   assert.equal(warn.mock.callCount(), 1);
+  assert.equal(warn.mock.calls[0].arguments[0], 'SoundEffects: drop.wav could not be loaded (status 404); it will be silent.');
   assert.equal(effects.play(SOUNDS.needleDrop[0]), false);
   assert.equal(effects.play(null), false);
   assert.equal(context.sources.length, 0);
