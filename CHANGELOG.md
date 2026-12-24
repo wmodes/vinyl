@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.5.1] - 2026-12-23
+
+### Changed
+- The logo's word "Vinyl" is 80% of its size beside the record mark, which stays as it was; it
+  was too loud. The link-preview card is remade with it, and its deck photo no longer loses its
+  right edge to the logo's width.
+
 ## [v1.5] - 2026-12-23
 
 ### Changed
@@ -400,6 +407,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.5.1]: https://github.com/wmodes/vinyl/releases/tag/v1.5.1
 [v1.5]: https://github.com/wmodes/vinyl/releases/tag/v1.5
 [v1.4.2]: https://github.com/wmodes/vinyl/releases/tag/v1.4.2
 [v1.4.1]: https://github.com/wmodes/vinyl/releases/tag/v1.4.1
