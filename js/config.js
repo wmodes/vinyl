@@ -118,6 +118,11 @@ const VINYL_SETTINGS = {
   // The player's name in Spotify's device list (Spotify Connect).
   playerName: 'Vinyl',
 
+  // Where the Spotify logo on the turntable card leads: this address, then the album's Spotify
+  // ID. Spotify's rules ask that its albums link back to Spotify; on a device with the Spotify
+  // app, this address opens the album there.
+  spotifyAlbumAddress: 'https://open.spotify.com/album/',
+
   // The music's volume when the player starts, in percent. From 0 to 100.
   startVolumePercent: 50,
 
@@ -403,6 +408,8 @@ const VINYL_SETTINGS = {
     clickToPlay: 'Your browser muted the turntable. Press play to start it.',
     onTheTurntable: 'On the turntable',
     lastOnTheTurntable: 'Last on the turntable',
+    listenOnSpotify: 'Listen on Spotify',
+    playOnSpotify: 'Play on',
     noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
     albumRefused: 'Whoops, that album is unplayable.',
     signInTitle: 'Welcome to Vinyl',
@@ -447,6 +454,7 @@ class VinylSettingsChecker {
       { beforeHour: 24, text: 'Good evening' },
     ],
     playerName: 'Vinyl',
+    spotifyAlbumAddress: 'https://open.spotify.com/album/',
     startVolumePercent: 50,
     playerReadyTimeoutSeconds: 15,
     needleDropDelaySeconds: 2,
@@ -552,6 +560,8 @@ class VinylSettingsChecker {
       clickToPlay: 'Your browser muted the turntable. Press play to start it.',
       onTheTurntable: 'On the turntable',
       lastOnTheTurntable: 'Last on the turntable',
+      listenOnSpotify: 'Listen on Spotify',
+      playOnSpotify: 'Play on',
       noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
       albumRefused: 'Whoops, that album is unplayable.',
       signInTitle: 'Welcome to Vinyl',
@@ -615,6 +625,7 @@ class VinylSettingsChecker {
       artistAlbumsLookedAtCount: whole('artistAlbumsLookedAtCount', 1, 200),
       greetings: VinylSettingsChecker.checkGreetings(raw.greetings),
       playerName: text('playerName'),
+      spotifyAlbumAddress: text('spotifyAlbumAddress'),
       startVolumePercent: whole('startVolumePercent', 0, 100),
       playerReadyTimeoutSeconds: whole('playerReadyTimeoutSeconds', 1, 120),
       needleDropDelaySeconds: ValueCheck.number(raw.needleDropDelaySeconds, {

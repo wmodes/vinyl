@@ -21,7 +21,10 @@ class HomePanel {
    * @param {HTMLElement} options.greeting Where the greeting goes.
    * @param {HTMLElement} options.greetingBox The greeting's whole box, which fades and closes up.
    * @param {object} options.turntableCard The album-on-the-turntable card's parts: section,
-   *   card, label, cover (an img), name, artist, year.
+   *   card, label, cover (an img), name, artist, year, spotify (the Spotify logo's link) and
+   *   spotifyWords (the words above the logo).
+   * @param {string} options.spotifyAlbumAddress Where the Spotify logo leads, before the album's
+   *   Spotify ID.
    * @param {{colorOf: Function}} options.coverColors Gives the color to show a loaded cover
    *   against (CoverColorPicker).
    * @param {number[]} options.titleSizeStepsChars Title lengths at which the card's title steps
@@ -36,7 +39,9 @@ class HomePanel {
    * @param {HTMLElement} options.welcomeCloser The welcome's close button.
    * @param {Storage} options.storage Remembers that the welcome was closed (localStorage).
    * @param {ReadonlyArray<{beforeHour: number, text: string}>} options.greetings From the settings.
-   * @param {{onTheTurntable: string, lastOnTheTurntable: string}} options.labels The card's labels.
+   * @param {{onTheTurntable: string, lastOnTheTurntable: string, listenOnSpotify: string,
+   *   playOnSpotify: string}} options.labels The card's labels, the Spotify logo's tooltip, and
+   *   the words above the logo.
    * @param {Function} options.onPick Called with the card's album when it is clicked to play it.
    * @param {Function} [options.now] Returns the current Date, injectable for tests.
    * @param {Function} [options.setTimer] setTimeout, injectable for tests.
@@ -45,8 +50,12 @@ class HomePanel {
     greeting, greetingBox, turntableCard, recents, recentsGrid, jumpBackIn, jumpBackInGrid,
     otherAlbums, otherAlbumsGrid,
     welcome, welcomeCloser, storage, greetings, labels, onPick, coverColors, titleSizeStepsChars,
+    spotifyAlbumAddress,
     now = () => new Date(), setTimer = (fn, ms) => setTimeout(fn, ms),
   }) {
+    this.spotifyAlbumAddress = ValueCheck.text(spotifyAlbumAddress, {
+      name: 'HomePanel spotifyAlbumAddress', fallback: 'https://open.spotify.com/album/',
+    });
     this.coverColors = coverColors;
     this.titleSizeSteps = ValueCheck.risingWholeNumbers(titleSizeStepsChars, {
       name: 'HomePanel titleSizeStepsChars', min: 1, max: 200, maxCount: 3, fallback: [12, 24, 40],
@@ -75,6 +84,9 @@ class HomePanel {
         onPick(this.cardAlbum);
       }
     });
+    // The Spotify logo sits on the card: its click opens Spotify and must not reach the card,
+    // which would put the record on.
+    turntableCard.spotify.addEventListener('click', (event) => event.stopPropagation());
   }
 
   /**
@@ -135,6 +147,10 @@ class HomePanel {
     parts.name.dataset.titleSize = String(HomePanel.titleSize(album.name, this.titleSizeSteps));
     parts.artist.textContent = album.artist;
     parts.year.textContent = album.year;
+    parts.spotify.href = this.spotifyAlbumAddress + encodeURIComponent(album.id);
+    parts.spotify.title = this.labels.listenOnSpotify;
+    parts.spotify.setAttribute('aria-label', this.labels.listenOnSpotify);
+    parts.spotifyWords.textContent = this.labels.playOnSpotify;
     parts.card.classList.toggle('playable', this.cardPlayable);
     parts.card.title = this.cardPlayable ? `Play ${album.name}` : '';
   }

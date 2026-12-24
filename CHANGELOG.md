@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.5.2] - 2026-12-24
+
+### Added
+- Spotify's logo on the turntable card, crediting the album to Spotify as its rules ask: at the
+  bottom right, with "Play on" above it, white and 70px wide (Spotify's smallest), linking to the
+  album on Spotify (opening the Spotify app where there is one; tooltip "Listen on Spotify").
+  On phones it takes its own line under the artist, at the left, without "Play on". A click on
+  it opens Spotify and does not put the record on. Settings: `spotifyAlbumAddress`, and the
+  messages `listenOnSpotify` and `playOnSpotify`. The logo is Spotify's official file,
+  unchanged (`img/ui/spotify-logo-white.svg`).
+
 ## [v1.5.1] - 2026-12-23
 
 ### Changed
@@ -407,6 +418,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.5.2]: https://github.com/wmodes/vinyl/releases/tag/v1.5.2
 [v1.5.1]: https://github.com/wmodes/vinyl/releases/tag/v1.5.1
 [v1.5]: https://github.com/wmodes/vinyl/releases/tag/v1.5
 [v1.4.2]: https://github.com/wmodes/vinyl/releases/tag/v1.4.2

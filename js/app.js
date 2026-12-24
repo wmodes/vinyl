@@ -223,7 +223,10 @@ class VinylApp {
         name: card.querySelector('.turntable-card-name'),
         artist: card.querySelector('.turntable-card-artist'),
         year: card.querySelector('.turntable-card-year'),
+        spotify: card.querySelector('.turntable-card-spotify'),
+        spotifyWords: card.querySelector('.turntable-card-spotify-words'),
       },
+      spotifyAlbumAddress: config.spotifyAlbumAddress,
       recents: doc.getElementById('recents-row'),
       recentsGrid: new AlbumGrid({ container: doc.getElementById('recents-row-list'), onPick: pick }),
       jumpBackIn: doc.getElementById('throwbacks'),
@@ -236,7 +239,12 @@ class VinylApp {
       titleSizeStepsChars: config.turntableTitleSizeStepsChars,
       storage: win.localStorage,
       greetings: config.greetings,
-      labels: { onTheTurntable: config.messages.onTheTurntable, lastOnTheTurntable: config.messages.lastOnTheTurntable },
+      labels: {
+        onTheTurntable: config.messages.onTheTurntable,
+        lastOnTheTurntable: config.messages.lastOnTheTurntable,
+        listenOnSpotify: config.messages.listenOnSpotify,
+        playOnSpotify: config.messages.playOnSpotify,
+      },
       onPick: pick,
     });
     this.panels = new PanelSwitcher({
