@@ -99,6 +99,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   skip to the end.
 
 ### Changed
+- The page's content stops 24px from the window's right edge (it was 8px), so the small turntable
+  and the search bar do not crowd it.
 - The "On the turntable" card is the turntable row's height, its cover filling it, and takes the
   width the small turntable leaves (it was at most 640px wide, the space beside it kept).
 - The tone arm picture's tube is more even in width and its edges smoother, the jagged edge
