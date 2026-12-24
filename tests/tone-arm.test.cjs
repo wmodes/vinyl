@@ -155,6 +155,26 @@ test('a new order replaces the old one from wherever the arm is', () => {
   assert.deepEqual(arm.move(0.6), { angleDeg: 20, raised: 1 });
 });
 
+test('lowered just before its swing ends, the arm finishes the swing, then sets down on the first groove and tracks', () => {
+  const arm = new ToneArm(SETTINGS);
+  arm.cue();
+  arm.move(0.4 + 1.2 - 0.0001);   // up, and the swing all but done
+  arm.lower();
+  assert.equal(arm.move(0.0001).angleDeg, 20, 'the swing finished');
+  assert.equal(arm.move(10).raised, 0);
+  assert.equal(arm.track(0.5), true);
+  near(arm.move(0).angleDeg, 30, 'tracking');
+});
+
+test('lowered while still lifting, the arm sets down where it is', () => {
+  const arm = new ToneArm(SETTINGS);
+  arm.cue();
+  arm.move(0.2);                  // halfway up, not yet swinging
+  arm.lower();
+  const pose = arm.move(10);
+  assert.deepEqual(pose, { angleDeg: 0, raised: 0 });
+});
+
 test('the lever takes time in proportion to how far it goes', () => {
   const arm = armOnRecord();
   arm.lift();

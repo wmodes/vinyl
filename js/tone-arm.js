@@ -4,7 +4,8 @@
  * The arm swings about its hinge, from its rest (0°, as the picture has it) in over the record:
  * the first groove at the record's edge, the last near the label. The cue lever raises it and
  * lowers it, the lowering damped. Each order (cue, lift, lower, go home) replaces whatever the
- * arm was doing, starting from where it is. With the needle down and the arm still, it tracks
+ * arm was doing, starting from where it is; only lowering lets a swing under way finish first,
+ * as the turntable times the lowering to the swing's end and the frames may run a little behind. With the needle down and the arm still, it tracks
  * the groove: across the record at the album's pace.
  *
  * The view moves it by each frame's time and draws the arm at the pose it gives back.
@@ -49,8 +50,17 @@ class ToneArm {
     this.plan([{ kind: 'raise', to: 1 }]);
   }
 
-  /** Set the needle down where the arm is (the cue lever down). */
+  /**
+   * Set the needle down where the arm is (the cue lever down). A swing under way finishes first,
+   * so an arm cued over the first groove is set down on it, not a hair short of it (off the
+   * record, where it would not track).
+   */
   lower() {
+    const swing = this.moves.length > 0 && this.moves[0].kind === 'swing' ? this.moves[0] : null;
+    if (swing) {
+      this.moves = [swing, { kind: 'raise', to: 0 }];   // the swing carries on from where it is
+      return;
+    }
     this.plan([{ kind: 'raise', to: 0 }]);
   }
 

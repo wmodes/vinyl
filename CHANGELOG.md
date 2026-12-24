@@ -87,7 +87,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the current one; a new start cancels the old one's timers first).
 - `dev/turntable-bench.html`, a testbench: the app's own Turntable and Turntable view with a
   pretend Spotify player playing a short album in silence, and the real handling and needle
-  sounds. Play the next album, the same album again, pause, resume, or skip to the end.
+  sounds. Play the next album, the same album again, pause, resume, skip to the next track, or
+  skip to the end.
 
 ### Changed
 - The tone arm picture's tube is more even in width and its edges smoother, the jagged edge
@@ -109,6 +110,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   alternates the page doesn't use moved to `graphics/interface/`, with the design workarea.
 
 ### Fixed
+- The tone arm sometimes stood at the first groove for a whole album instead of crossing the
+  record (seen as Next not moving it). The turntable lowers the needle as the arm's swing out
+  should end, and the arm, moved frame by frame, could still have a fraction of a millisecond of
+  the swing to go: the lowering cut it short, leaving the arm a hair outside the first groove,
+  where it does not track. Lowering now lets a swing under way finish first.
 - Lifting the needle (a pause, another album, a problem) stops the needle-drop sound too; its
   recording ends in a few seconds of crackle, which kept playing after the needle had lifted if
   it came early in the first track.

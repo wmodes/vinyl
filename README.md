@@ -87,8 +87,8 @@ Testbenches in `dev/`, built on the app's own settings and classes (served the s
   labels' inks and the label layout settings. Choose the album and the zoom from the menus.
 - `dev/turntable-bench.html`: the app's own turntable and Turntable view with a pretend Spotify
   player and a short album, and the real sounds: play the next album or the same one again,
-  pause, resume, or skip to the end, to watch and hear records change, the tone arm and the
-  needle. A line shows when each stage happened.
+  pause, resume, skip to the next track, or skip to the end, to watch and hear records change,
+  the tone arm and the needle. A line shows when each stage happened.
 
 ## Credits
 

@@ -11,7 +11,8 @@
   the record change, the needle drop, pause and resume, and the run-out lift can be watched and
   heard together without signing in.
   "play next album" plays another album each press (the first goes onto an empty platter);
-  "play same album" plays the one on the platter again; "skip to the end" jumps to the last few
+  "play same album" plays the one on the platter again; "next track" skips ahead a track, as the
+  control bar's button does; "skip to the end" jumps to the last few
   seconds, so the run-out and the arm going home come soon.
   Open http://127.0.0.1:8000/dev/turntable-bench.html with the repo served from its root.
 -->
@@ -29,6 +30,7 @@
   <button id="same">play same album</button>
   <button id="pause">pause</button>
   <button id="resume">resume</button>
+  <button id="nextTrack">next track</button>
   <button id="end">skip to the end</button>
   each track <select id="length"><option value="20">20 s</option><option value="60" selected>1 min</option><option value="600">10 min</option></select>
   <span id="state"></span>
@@ -73,7 +75,15 @@
     async currentState() { return this.state(); },
     async pause() { if (!this.paused) { this.positionMs = this.elapsedMs(); this.paused = true; this.report(); } return true; },
     async resume() { if (this.paused && this.tracks.length) { this.startedAt = performance.now(); this.paused = false; this.report(); } return true; },
-    async nextTrack() { return true; },
+    async nextTrack() {   // on to the next track's start, as Spotify does
+      const at = this.where();
+      if (!at || at.index >= this.tracks.length - 1) { return true; }
+      this.positionMs = this.tracks.slice(0, at.index + 1).reduce((sum, t) => sum + t.seconds * 1000, 0);
+      this.startedAt = performance.now();
+      this.trackIndex = at.index + 1;
+      this.report();
+      return true;
+    },
     async previousTrack() { return true; },
     async setVolume() { return true; },
     elapsedMs() { return this.positionMs + (this.paused ? 0 : performance.now() - this.startedAt); },
@@ -193,6 +203,7 @@
   };
   document.getElementById('same').onclick = () => { if (albumIndex >= 0) { press(); turntable.playAlbum(ALBUMS[albumIndex]); } };
   document.getElementById('pause').onclick = () => { press(); turntable.pause(); };
+  document.getElementById('nextTrack').onclick = () => { turntable.nextTrack(); };
   document.getElementById('resume').onclick = () => { press(); turntable.resume(); };
   document.getElementById('end').onclick = () => {
     if (turntable.status() === Turntable.STATUS.PLAYING) { press(); player.skipToEnd(); }
