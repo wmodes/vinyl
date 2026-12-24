@@ -1,5 +1,5 @@
 /**
- * Spotify Vinyl settings.
+ * Vinyl settings.
  *
  * Every value that changes what the app does lives here, so it can be changed without touching
  * the code. Loaded by index.html and app.html after js/value-check.js and before any other
@@ -116,7 +116,7 @@ const VINYL_SETTINGS = {
   //
 
   // The player's name in Spotify's device list (Spotify Connect).
-  playerName: 'Spotify Vinyl',
+  playerName: 'Vinyl',
 
   // The music's volume when the player starts, in percent. From 0 to 100.
   startVolumePercent: 50,
@@ -397,7 +397,7 @@ const VINYL_SETTINGS = {
   messages: {
     playerNotReady: 'The turntable didn\'t start. Try that album again.',
     albumUnavailable: 'Whoops, that album is unplayable.',
-    premiumRequired: 'Spotify Vinyl needs a Spotify Premium account.',
+    premiumRequired: 'Vinyl needs a Spotify Premium account.',
     browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
     playbackError: 'Whoops, the needle skipped that track.',
     clickToPlay: 'Your browser muted the turntable. Press play to start it.',
@@ -405,7 +405,7 @@ const VINYL_SETTINGS = {
     lastOnTheTurntable: 'Last on the turntable',
     noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
     albumRefused: 'Whoops, that album is unplayable.',
-    signInTitle: 'Welcome to Spotify Vinyl',
+    signInTitle: 'Welcome to Vinyl',
     signInText: 'Sign in with Spotify to put a record on. You need a Spotify Premium account.',
     signInButton: 'Log in with Spotify',
   },
@@ -446,7 +446,7 @@ class VinylSettingsChecker {
       { beforeHour: 18, text: 'Good afternoon' },
       { beforeHour: 24, text: 'Good evening' },
     ],
-    playerName: 'Spotify Vinyl',
+    playerName: 'Vinyl',
     startVolumePercent: 50,
     playerReadyTimeoutSeconds: 15,
     needleDropDelaySeconds: 2,
@@ -546,7 +546,7 @@ class VinylSettingsChecker {
     messages: {
       playerNotReady: 'The turntable didn\'t start. Try that album again.',
       albumUnavailable: 'Whoops, that album is unplayable.',
-      premiumRequired: 'Spotify Vinyl needs a Spotify Premium account.',
+      premiumRequired: 'Vinyl needs a Spotify Premium account.',
       browserUnsupported: 'This browser cannot play Spotify. Try Chrome, Firefox, Edge or Safari on a computer.',
       playbackError: 'Whoops, the needle skipped that track.',
       clickToPlay: 'Your browser muted the turntable. Press play to start it.',
@@ -554,7 +554,7 @@ class VinylSettingsChecker {
       lastOnTheTurntable: 'Last on the turntable',
       noSavedSearches: 'Search for an album, and your last few searches will wait for you here.',
       albumRefused: 'Whoops, that album is unplayable.',
-      signInTitle: 'Welcome to Spotify Vinyl',
+      signInTitle: 'Welcome to Vinyl',
       signInText: 'Sign in with Spotify to put a record on. You need a Spotify Premium account.',
       signInButton: 'Log in with Spotify',
     },

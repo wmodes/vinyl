@@ -1,6 +1,6 @@
-# Spotify Vinyl
+# Vinyl
 
-Want to listen to your favorite song on repeat? Too bad. Spotify Vinyl plays **whole albums
+Want to listen to your favorite song on repeat? Too bad. Vinyl plays **whole albums
 only**, the way records used to work, complete with crackle, scratches, and the needle dropping
 onto the record and lifting off at the end. You sign in with your Spotify account, search for an
 album, and it plays start to finish on a turntable on screen.
@@ -10,7 +10,7 @@ or [wmodes.github.io/vinyl](https://wmodes.github.io/vinyl/).
 
 ## Signing in
 
-Spotify Vinyl signs in with Spotify's *authorization code with PKCE* flow, entirely in the
+Vinyl signs in with Spotify's *authorization code with PKCE* flow, entirely in the
 browser: there is no server and no client secret. You stay signed in between visits; Spotify
 ends a sign-in after six months, and the app then asks you to sign in again.
 
@@ -108,7 +108,7 @@ the freesound id; the originals are in `audio/sources/`):
 - `scratch5.wav`: vinyl record stop / lift needle 08 by trp (575239), its quiet tail cut.
 - `record-unload-cover.wav` and `record-uncover-load.wav`: taking a record off the platter and
   sliding it into its sleeve, and out of its sleeve onto the platter; recorded by Wes Modes for
-  Spotify Vinyl, at their recorded volume.
+  Vinyl, at their recorded volume.
 - Not used: record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933),
   `needle-click-inspectorj.wav`, a 28 ms click cut from the InspectorJ recording, and
   `scratch1.wav`, a third scratch from the same set, taken out as too loud and long.

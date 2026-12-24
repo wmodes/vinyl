@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.5] - 2026-12-23
+
+### Changed
+- The app is called Vinyl (it was Spotify Vinyl): Spotify's branding rules keep "Spotify" out
+  of an app's name. The logo is the record mark and the word "Vinyl" in Figtree ExtraBold, drawn
+  as outlines (`img/ui/vinyl-logo.svg`; the font, its license and the outlining script are in
+  `graphics/logo/`). The tagline, page titles, link previews and their card, the welcome, the
+  sign-in panel's title, the Premium message, the player's name in Spotify's device list
+  (`playerName`) and the README say Vinyl; sign-in still says "Log in with Spotify". The old
+  logo's copy in `img/ui/` is gone (its source stays in `graphics/`).
+
 ## [v1.4.2] - 2026-12-23
 
 ### Changed
@@ -389,6 +400,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.5]: https://github.com/wmodes/vinyl/releases/tag/v1.5
 [v1.4.2]: https://github.com/wmodes/vinyl/releases/tag/v1.4.2
 [v1.4.1]: https://github.com/wmodes/vinyl/releases/tag/v1.4.1
 [v1.4]: https://github.com/wmodes/vinyl/releases/tag/v1.4

@@ -43,7 +43,7 @@ class SpotifyPlaybackDevice {
     strict = false,
   }) {
     this.PlayerClass = PlayerClass;
-    this.name = ValueCheck.text(name, { name: 'SpotifyPlaybackDevice name', fallback: 'Spotify Vinyl', strict });
+    this.name = ValueCheck.text(name, { name: 'SpotifyPlaybackDevice name', fallback: 'Vinyl', strict });
     this.volume = ValueCheck.number(volume, { name: 'SpotifyPlaybackDevice volume', min: 0, max: 1, fallback: 0.5, strict });
     this.getAccessToken = ValueCheck.func(getAccessToken, {
       name: 'SpotifyPlaybackDevice getAccessToken', fallback: async () => null, strict,
