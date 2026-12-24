@@ -97,6 +97,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   pretend Spotify player playing a short album in silence, and the real handling and needle
   sounds. Play the next album, the same album again, pause, resume, skip to the next track, or
   skip to the end.
+- The deck's Start/Stop button works (`Turntable.startStop`, `onPlatter`, `PLATTER`): pressed
+  while a record plays, the needle lifts and, once the arm is up, the platter coasts to a stop;
+  pressed again, the platter spins up and, once it is up to speed (`platterSpinUpSeconds`, now
+  handed to Turntable too), the needle is lowered. Paused, it only stops the platter. The bar's
+  pause still only lifts the needle, and its resume starts a stopped platter first: the needle
+  never goes down on a still record. The view puts a button over the picture's Start/Stop
+  (`turntableStartStopButtonPx`); on Home its press does not open the Turntable view. The
+  testbench has a start/stop button. Mutation checks: 13 of 13 caught.
 - A phone layout, for windows under 700px wide (the page now has a viewport tag, so phones lay it
   out at their own width). The side panel folds into a bar of its buttons above the player bar;
   its logo, tagline and recents are hidden, and Home shows the recents as a "Recents" row

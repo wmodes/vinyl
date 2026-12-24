@@ -1365,6 +1365,25 @@ body.signed-out #right-panel {
   transform-origin: 50% 50%;
 }
 
+/* The deck picture's Start/Stop button (TurntableView), clear over its place in the picture;
+   it darkens a little while pressed, as a pushed button would. */
+.tv-start-stop {
+  position: absolute;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.tv-start-stop:active {
+  background: rgba(0, 0, 0, .15);
+}
+
+.tv-start-stop:focus-visible {
+  outline: 3px solid var(--essential-base);
+}
+
 .tv-arm {
   /* The arm's shadow: close and sharp with the needle down, further off and softer as the cue
      lever raises it. --arm-raised goes from 0 (down) to 1 (up); the view sets it each frame. */

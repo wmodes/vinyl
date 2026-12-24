@@ -27,7 +27,7 @@ class TurntableView {
    * @param {HTMLElement} options.container Where the deck goes; the deck fits inside it.
    * @param {object} options.art The pictures and where they sit: deckImage, recordImage,
    *   reflectionImage, armImage, recordAtPx, reflectionAtPx, armHingeAtPx, armHingeInImagePx,
-   *   armLiftedGrowPercent, recordLiftedGrowPercent, recordCarriedPastEdgePx, labelDiameterPx
+   *   startStopButtonPx, armLiftedGrowPercent, recordLiftedGrowPercent, recordCarriedPastEdgePx, labelDiameterPx
    *   (see js/config.js).
    * @param {object} options.shimmer The reflection's shimmer: squeezePx, axisDeg, stepEveryDeg.
    * @param {object} options.grooves For GrooveTexture: radiiPx, spacingPx, darkestPercent, arcDeg.
@@ -78,6 +78,7 @@ class TurntableView {
     fontsReady.then(() => { this.fontsLoaded = true; });
     turntable.onChange((status, album) => this.showStatus(status, album));
     turntable.onNeedle((move) => this.moveNeedle(move));
+    turntable.onPlatter((move) => this.movePlatter(move));
     turntable.onRecord((move, detail) => this.moveRecord(move, detail));
     device.onStateChange((state) => this.hearPlayer(state));
     this.showStatus(turntable.status(), turntable.album());
@@ -119,6 +120,18 @@ class TurntableView {
     this.disc.classList.add('tv-empty');
     this.grooveCanvas = make('canvas', 'tv-grooves', this.disc);
     this.armImage = picture(A.armImage, 'tv-arm', this.stage);
+    // The deck's Start/Stop button, over its place in the picture. Its press is its own: on the
+    // home page, where a press on the small turntable opens the Turntable view, it does not.
+    this.startStopButton = make('button', 'tv-start-stop', this.stage);
+    this.startStopButton.type = 'button';
+    this.startStopButton.title = 'Start/Stop';
+    this.startStopButton.setAttribute('aria-label', 'Start/Stop');
+    [this.startStopButton.style.left, this.startStopButton.style.top,
+      this.startStopButton.style.width, this.startStopButton.style.height] = A.startStopButtonPx.map((px) => `${px}px`);
+    this.startStopButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.turntable.startStop();
+    });
 
     this.record.style.left = `${A.recordAtPx[0]}px`;
     this.record.style.top = `${A.recordAtPx[1]}px`;
@@ -237,6 +250,19 @@ class TurntableView {
       this.heard = null;
       this.motor.switchOff();
       this.arm.goHome();
+    }
+  }
+
+  /**
+   * Start or stop the platter as the turntable says (its Start/Stop button).
+   *
+   * @param {string} move A Turntable.PLATTER.
+   */
+  movePlatter(move) {
+    if (move === Turntable.PLATTER.STARTING) {
+      this.motor.switchOn();
+    } else if (move === Turntable.PLATTER.STOPPING) {
+      this.motor.switchOff();
     }
   }
 

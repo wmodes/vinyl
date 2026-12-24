@@ -68,6 +68,14 @@ test('label settings out of range, or zones upside down, take their defaults', (
   assert.equal(VinylSettingsChecker.check({ ...VINYL_SETTINGS, labelDiameterPx: 1103 }).labelDiameterPx, 1103);
 });
 
+test('a Start/Stop button that is not four numbers in range takes its default', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  for (const bad of [[38, 1103, 152], [38, 1103, 152, 121, 5], [38, 1103, -1, 121]]) {
+    const checked = VinylSettingsChecker.check({ ...VINYL_SETTINGS, turntableStartStopButtonPx: bad });
+    assert.deepEqual(checked.turntableStartStopButtonPx, D.turntableStartStopButtonPx, String(bad));
+  }
+});
+
 test('arm settings out of range take their defaults', (t) => {
   t.mock.method(console, 'warn', () => {});
   const checked = VinylSettingsChecker.check({

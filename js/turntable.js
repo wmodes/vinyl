@@ -11,15 +11,19 @@
  * arm's lowering time from ArmTiming). The music starts when the lead-in groove is over, and the
  * crackle when the drop is past its loud part (cue times of the drop sound). Pause lifts the
  * needle and stops the music and the crackle at once; resume lowers it and starts them as it
- * lands. Next track plays a scratch (if turned on) and skips.
+ * lands. Next track plays a scratch (if turned on) and skips. The deck's Start/Stop button
+ * (startStop) lifts the needle as pause does, then, once the arm is up, stops the platter;
+ * pressed again it starts the platter and, once it is up to speed, lowers the needle. The needle
+ * never goes down on a still platter: resume starts it first.
  *
  * The album's end is watched by an AlbumEndGuard, which calls albumEnded() when it has paused
  * the player. When the last track has played out, the needle rides the run-out groove: the
  * needle-lift sound plays after the music, and the needle comes up and the crackle stops at
  * the lift sound's needleUpSeconds cue. The listener's settings are put back then.
  *
- * Listeners hear about status changes (onChange), the tone arm's moves (onNeedle), records
- * going on and off the platter (onRecord), and problems (onProblem), and can ask how far into
+ * Listeners hear about status changes (onChange), the tone arm's moves (onNeedle), the platter
+ * starting and stopping by the Start/Stop button (onPlatter; it also turns from the arm's cue
+ * until it goes home), records going on and off the platter (onRecord), and problems (onProblem), and can ask how far into
  * the album a player state is (albumTime), from the album's tracks laid end to end.
  *
  * Usable in the browser as a plain script (defines the global Turntable) and in Node for tests
@@ -48,6 +52,12 @@ class Turntable {
     GOING_HOME: 'goingHome',   // the arm lifts, hangs, swings home and is set on its rest
   });
 
+  /** The platter started and stopped by the Start/Stop button, told to onPlatter listeners. */
+  static PLATTER = Object.freeze({
+    STARTING: 'starting',      // the motor is on; the platter is up to speed after platterSpinUpSeconds
+    STOPPING: 'stopping',      // the motor is off; the platter coasts to a stop
+  });
+
   /** Records going on and off the platter, told to onRecord listeners with a detail. */
   static RECORD = Object.freeze({
     TAKEN_OFF: 'takenOff',     // the record comes off the platter now; out of sight after detail.seconds
@@ -71,6 +81,8 @@ class Turntable {
    * @param {SoundEffects} options.sounds The turntable's sounds.
    * @param {ArmTiming} options.armTiming How long the tone arm takes to cue and to lower the
    *   needle; the drop is timed by it (the same value the arm moves by).
+   * @param {number} options.platterSpinUpSeconds From a stop to full speed (the same value the
+   *   platter turns by); after Start/Stop starts it, the needle is lowered once it is up to speed.
    * @param {number} options.needleDropDelayMs Wait this long after setting up before the needle drops.
    * @param {number} options.settingsWaitMs How long to wait for the player to report the settings it
    *   took over, when nothing was playing elsewhere.
@@ -87,6 +99,7 @@ class Turntable {
     settingsKeeper,
     sounds,
     armTiming,
+    platterSpinUpSeconds,
     needleDropDelayMs,
     settingsWaitMs,
     scratchOnNext,
@@ -103,6 +116,9 @@ class Turntable {
     this.armTiming = armTiming instanceof ArmTiming
       ? armTiming
       : ValueCheck.reject('Turntable armTiming must be an ArmTiming', ArmTiming.FALLBACK, strict);
+    this.platterSpinUpSeconds = ValueCheck.number(platterSpinUpSeconds, {
+      name: 'Turntable platterSpinUpSeconds', min: 0, max: 10, fallback: 0.5, strict,
+    });
     this.needleDropDelayMs = ValueCheck.wholeNumber(needleDropDelayMs, {
       name: 'Turntable needleDropDelayMs', min: 0, max: 60000, fallback: 2000, strict,
     });
@@ -124,6 +140,8 @@ class Turntable {
     this.changeListeners = [];
     this.needleListeners = [];
     this.recordListeners = [];
+    this.platterListeners = [];
+    this.platterStopped = false; // whether Start/Stop has stopped the platter (the arm's cue starts it)
     this.recordAlbum = null;    // the album whose record is on the platter (or on its way on)
     this.armAway = false;       // whether the arm has left its rest
     this.problemListeners = [];
@@ -244,6 +262,7 @@ class Turntable {
           return;
         }
         this.armAway = true;
+        this.platterStopped = false;   // the cue starts the platter
         this.tellNeedle(Turntable.NEEDLE.CUEING);
         this.later(ms(this.armTiming.cueSeconds()), cued);
       };
@@ -358,13 +377,20 @@ class Turntable {
 
   /**
    * Lower the needle; the music and the crackle start again as it lands. Pausing before then
-   * keeps them stopped.
+   * keeps them stopped. A platter Start/Stop has stopped is started first, and the needle is
+   * lowered once it is up to speed.
    *
-   * @returns {Promise<boolean>} Whether the needle is going down (false when not paused).
+   * @returns {Promise<boolean>} Whether the needle is going down, or will once the platter is up
+   *   to speed (false when not paused).
    */
   async resume() {
     if (this.currentStatus !== Turntable.STATUS.PAUSED) {
       return false;
+    }
+    if (this.platterStopped) {
+      this.startPlatter();
+      this.later(Math.round(this.platterSpinUpSeconds * 1000), () => this.resume());
+      return true;
     }
     this.sounds.unlock();
     this.setStatus(Turntable.STATUS.PLAYING, this.currentAlbum);
@@ -374,6 +400,44 @@ class Turntable {
       this.device.resume();
     });
     return true;
+  }
+
+  /**
+   * The deck's Start/Stop button. Playing: the needle lifts (as pause), and once the arm is up
+   * the platter stops. Paused with the platter turning: it stops. Stopped: it starts, and the
+   * needle is lowered once it is up to speed (as resume). Otherwise (no album, one starting or
+   * ended) nothing happens.
+   *
+   * @returns {Promise<boolean>} Whether the button did anything.
+   */
+  async startStop() {
+    if (this.currentStatus === Turntable.STATUS.PLAYING) {
+      const paused = this.pause();
+      this.later(Math.round(this.armTiming.liftSeconds * 1000), () => this.stopPlatter());
+      await paused;
+      return true;
+    }
+    if (this.currentStatus !== Turntable.STATUS.PAUSED) {
+      return false;
+    }
+    if (this.platterStopped) {
+      return this.resume();
+    }
+    this.cancelTimers();   // a resume waiting for the platter to come up to speed
+    this.stopPlatter();
+    return true;
+  }
+
+  /** Stop the platter: it coasts to a stop. */
+  stopPlatter() {
+    this.platterStopped = true;
+    this.tellPlatter(Turntable.PLATTER.STOPPING);
+  }
+
+  /** Start the platter: it is up to speed after platterSpinUpSeconds. */
+  startPlatter() {
+    this.platterStopped = false;
+    this.tellPlatter(Turntable.PLATTER.STARTING);
   }
 
   /**
@@ -528,6 +592,28 @@ class Turntable {
    */
   tellNeedle(move) {
     this.needleListeners.forEach((listener) => listener(move));
+  }
+
+  /**
+   * Listen to the platter being started and stopped by the Start/Stop button.
+   *
+   * @param {Function} listener Called with a Turntable.PLATTER.
+   * @returns {Function} Call it to stop listening.
+   */
+  onPlatter(listener) {
+    this.platterListeners.push(listener);
+    return () => {
+      this.platterListeners = this.platterListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /**
+   * Tell the listeners the platter is starting or stopping.
+   *
+   * @param {string} move A Turntable.PLATTER.
+   */
+  tellPlatter(move) {
+    this.platterListeners.forEach((listener) => listener(move));
   }
 
   /**

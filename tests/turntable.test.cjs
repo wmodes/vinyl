@@ -62,7 +62,7 @@ async function settle() {
 }
 
 /** A turntable wired as the app wires it; returns it and what happened, with times. */
-function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS } = {}) {
+function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS, platterSpinUpSeconds = 0.5 } = {}) {
   const clock = new FakeClock();
   const events = [];
   const log = (what) => events.push({ at: clock.now, what });
@@ -119,6 +119,7 @@ function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS 
   turntable = new Turntable({
     device, api, guard, settingsKeeper, sounds,
     armTiming: ARM_TIMING,
+    platterSpinUpSeconds,
     needleDropDelayMs: 500,
     settingsWaitMs: 1000,
     scratchOnNext: true,
@@ -129,6 +130,7 @@ function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS 
   const problems = [];
   turntable.onProblem((problem) => problems.push(problem));
   turntable.onNeedle((move) => log(`needle ${move}`));
+  turntable.onPlatter((move) => log(`platter ${move}`));
   const records = [];
   turntable.onRecord((move, detail) => { log(`record ${move}`); records.push({ move, ...detail }); });
   const what = () => events.map((e) => e.what);
@@ -256,6 +258,114 @@ test('pause and resume do nothing when not playing or not paused', async () => {
   assert.deepEqual(t.what(), []);
 });
 
+test('Start/Stop while playing lifts the needle, then stops the platter once the arm is up', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  const before = t.events.length;
+  const pressed = t.turntable.startStop();
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED);
+  assert.equal(await pressed, true);
+  assert.deepEqual(t.what().slice(before), ['crackle off', 'needle lifting', 'music paused']);
+  const liftedAt = t.clock.now;
+  await t.clock.advance(1000);
+  assert.equal(t.at('platter stopping'), liftedAt + 400, 'the arm\'s lift time');
+  assert.deepEqual(t.what().slice(before + 3), ['platter stopping']);
+});
+
+test('Start/Stop again starts the platter, and the needle is lowered once it is up to speed', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  await t.turntable.startStop();
+  await t.clock.advance(1000);
+  const before = t.events.length;
+  const pressedAt = t.clock.now;
+  assert.equal(await t.turntable.startStop(), true);
+  assert.deepEqual(t.what().slice(before), ['platter starting']);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED, 'until the needle goes down');
+  await t.clock.advance(3000);
+  assert.equal(t.at('needle lowering'), pressedAt + 500, 'the platter\'s spin-up time');
+  assert.equal(t.at('music resumed'), pressedAt + 500 + 1000, 'as the needle lands');
+  assert.deepEqual(t.what().slice(before), ['platter starting', 'needle lowering', 'crackle on', 'music resumed']);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+});
+
+test('resume after Start/Stop starts the platter first: the needle never goes down on a still record', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  await t.turntable.startStop();
+  await t.clock.advance(1000);
+  const before = t.events.length;
+  const pressedAt = t.clock.now;
+  assert.equal(await t.turntable.resume(), true);
+  await t.clock.advance(3000);
+  assert.deepEqual(t.what().slice(before), ['platter starting', 'needle lowering', 'crackle on', 'music resumed']);
+  assert.equal(t.at('needle lowering'), pressedAt + 500);
+});
+
+test('Start/Stop while paused stops only the platter; pressed during its spin-up, it stops it again', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  await t.turntable.pause();
+  let before = t.events.length;
+  assert.equal(await t.turntable.startStop(), true);
+  assert.deepEqual(t.what().slice(before), ['platter stopping']);
+  await t.turntable.startStop();   // starts it
+  await t.clock.advance(200);
+  before = t.events.length;
+  await t.turntable.startStop();   // before it is up to speed
+  await t.clock.advance(5000);
+  assert.deepEqual(t.what().slice(before), ['platter stopping'], 'the needle stays up');
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED);
+});
+
+test('pause and resume leave the platter turning, as the cue lever does', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  await t.turntable.pause();
+  await t.turntable.resume();
+  await t.clock.advance(5000);
+  assert.ok(!t.what().some((w) => w.startsWith('platter')));
+});
+
+test('a new album after Start/Stop has the platter turning again from its cue', async () => {
+  const t = makeTurntable();
+  await startPlaying(t);
+  await t.turntable.startStop();
+  await t.clock.advance(1000);
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(20000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+  const before = t.events.length;
+  await t.turntable.pause();
+  await t.turntable.resume();
+  assert.deepEqual(t.what().slice(before), ['crackle off', 'needle lifting', 'music paused', 'needle lowering']);
+});
+
+test('Start/Stop does nothing with no album playing', async () => {
+  const t = makeTurntable();
+  assert.equal(await t.turntable.startStop(), false);
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  assert.equal(await t.turntable.startStop(), false, 'while the album is starting');
+  await t.clock.advance(5000);
+  assert.ok(!t.what().some((w) => w.startsWith('platter')));
+});
+
+test('a bad platter spin-up time falls back to the default, with a warning', async (context) => {
+  const warn = context.mock.method(console, 'warn', () => {});
+  const t = makeTurntable({ platterSpinUpSeconds: -1 });
+  assert.equal(warn.mock.callCount(), 1);
+  assert.match(warn.mock.calls[0].arguments[0], /platterSpinUpSeconds/);
+  await startPlaying(t);
+  await t.turntable.startStop();
+  await t.clock.advance(1000);
+  const pressedAt = t.clock.now;
+  await t.turntable.startStop();
+  await t.clock.advance(3000);
+  assert.equal(t.at('needle lowering'), pressedAt + 500);
+});
+
 test('next and previous track scratch, then skip', async () => {
   const t = makeTurntable();
   await startPlaying(t);
@@ -321,7 +431,9 @@ test('album time is forgotten when Spotify will not start the album', async () =
 
 test('a bad arm timing falls back to the shipped times, with a warning; strict raises', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
-  const options = { needleDropDelayMs: 500, settingsWaitMs: 1000, scratchOnNext: true, scratchOnPrevious: true };
+  const options = {
+    platterSpinUpSeconds: 0.5, needleDropDelayMs: 500, settingsWaitMs: 1000, scratchOnNext: true, scratchOnPrevious: true,
+  };
   const turntable = new Turntable({ ...options, armTiming: { lowerSeconds: 1 } });
   assert.equal(turntable.armTiming, ArmTiming.FALLBACK);
   assert.equal(warn.mock.callCount(), 1);

@@ -30,6 +30,7 @@
   <button id="same">play same album</button>
   <button id="pause">pause</button>
   <button id="resume">resume</button>
+  <button id="startStop">start/stop</button>
   <button id="nextTrack">next track</button>
   <button id="end">skip to the end</button>
   each track <select id="length"><option value="20">20 s</option><option value="60" selected>1 min</option><option value="600">10 min</option></select>
@@ -143,7 +144,7 @@
     liftSeconds: c.armLiftSeconds, lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
   });
   turntable = new Turntable({
-    device: player, api, guard, settingsKeeper, sounds, armTiming,
+    device: player, api, guard, settingsKeeper, sounds, armTiming, platterSpinUpSeconds: c.platterSpinUpSeconds,
     needleDropDelayMs: Math.round(c.needleDropDelaySeconds * 1000), settingsWaitMs: 1000,
     scratchOnNext: false, scratchOnPrevious: false,
   });
@@ -155,6 +156,7 @@
       reflectionImage: `../${c.turntableReflectionImage}`, armImage: `../${c.turntableArmImage}`,
       recordAtPx: c.turntableRecordAtPx, reflectionAtPx: c.turntableReflectionAtPx,
       armHingeAtPx: c.turntableArmHingeAtPx, armHingeInImagePx: c.turntableArmHingeInImagePx,
+      startStopButtonPx: c.turntableStartStopButtonPx,
       armLiftedGrowPercent: c.armLiftedGrowPercent, recordLiftedGrowPercent: c.recordLiftedGrowPercent,
       recordCarriedPastEdgePx: c.recordCarriedPastEdgePx, labelDiameterPx: c.labelDiameterPx,
     },
@@ -192,6 +194,7 @@
   const stages = [];
   const note = (what) => stages.push(`${what} ${((performance.now() - pressedAt) / 1000).toFixed(1)}`);
   turntable.onNeedle((move) => note(move));
+  turntable.onPlatter((move) => note(`platter ${move}`));
   turntable.onRecord((move) => note(move));
   turntable.onChange((status) => { if (!stages.length || !stages[stages.length - 1].startsWith(status)) note(status); });
   const press = () => { pressedAt = performance.now(); stages.length = 0; };
@@ -205,6 +208,7 @@
   document.getElementById('pause').onclick = () => { press(); turntable.pause(); };
   document.getElementById('nextTrack').onclick = () => { turntable.nextTrack(); };
   document.getElementById('resume').onclick = () => { press(); turntable.resume(); };
+  document.getElementById('startStop').onclick = () => { press(); turntable.startStop(); };
   document.getElementById('end').onclick = () => {
     if (turntable.status() === Turntable.STATUS.PLAYING) { press(); player.skipToEnd(); }
   };

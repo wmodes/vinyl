@@ -187,6 +187,11 @@ const VINYL_SETTINGS = {
   turntableArmHingeAtPx: [1394, 297],
   turntableArmHingeInImagePx: [198, 190],
 
+  // The deck picture's Start/Stop button, [left, top, width, height]: pressing there stops the
+  // platter (the needle lifted first) and starts it again (the needle lowered once it is up to
+  // speed). Larger makes it easier to hit, but can take presses meant for what is around it.
+  turntableStartStopButtonPx: [38, 1103, 152, 121],
+
   // The tone arm's angle (degrees clockwise from its rest, as the picture has it) with the
   // needle on the first groove, where the album starts, and on the last, where it ends; the arm
   // crosses between them at the album's pace. From -180 to 180.
@@ -462,6 +467,7 @@ class VinylSettingsChecker {
     turntableReflectionAtPx: [87.5, 74.5],
     turntableArmHingeAtPx: [1394, 297],
     turntableArmHingeInImagePx: [198, 190],
+    turntableStartStopButtonPx: [38, 1103, 152, 121],
     armFirstGrooveDeg: 20.4,
     armLastGrooveDeg: 43.2,
     armLiftSeconds: 0.4,
@@ -631,6 +637,7 @@ class VinylSettingsChecker {
       turntableReflectionAtPx: list('turntableReflectionAtPx', 0, 5000, 2),
       turntableArmHingeAtPx: list('turntableArmHingeAtPx', 0, 5000, 2),
       turntableArmHingeInImagePx: list('turntableArmHingeInImagePx', 0, 5000, 2),
+      turntableStartStopButtonPx: list('turntableStartStopButtonPx', 0, 5000, 4),
       armFirstGrooveDeg: num('armFirstGrooveDeg', -180, 180),
       armLastGrooveDeg: num('armLastGrooveDeg', -180, 180),
       armLiftSeconds: num('armLiftSeconds', 0, 10),
