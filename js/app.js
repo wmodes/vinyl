@@ -5,11 +5,10 @@
  * The parts: sign-in (SignInGuard), the Web API (SpotifyApiClient), this page as a Spotify
  * player (SpotifyPlaybackDevice), the record itself (Turntable, with AlbumEndGuard,
  * PlaybackSettingsKeeper, SoundEffects, and the ArmTiming it shares with the tone arm), the
- * listening history (RecordKeeper) and past
- * searches (SearchKeeper), and the views (SearchBox, AlbumGrid, RecentsList, HomePanel,
- * BrowsePanel, PanelSwitcher, ControlButtons, TurntableControls, and TurntableView with its
- * PlatterMotor, PlatterRim, ToneArm, LabelStock and LabelPrinter), with OtherAlbumsFinder
- * finding the home page's "Other albums".
+ * listening history (RecordKeeper) and past searches (SearchKeeper), and the views (SearchBox,
+ * AlbumGrid, RecentsList, HomePanel, BrowsePanel, PanelSwitcher, ControlButtons,
+ * TurntableControls, and TurntableView with its PlatterMotor, PlatterRim, ToneArm, RecordHand,
+ * LabelStock and LabelPrinter), with OtherAlbumsFinder finding the home page's "Other albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -290,6 +289,8 @@ class VinylApp {
         armHingeAtPx: c.turntableArmHingeAtPx,
         armHingeInImagePx: c.turntableArmHingeInImagePx,
         armLiftedGrowPercent: c.armLiftedGrowPercent,
+        recordLiftedGrowPercent: c.recordLiftedGrowPercent,
+        recordCarriedPastEdgePx: c.recordCarriedPastEdgePx,
         labelDiameterPx: c.labelDiameterPx,
       },
       shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
@@ -311,6 +312,7 @@ class VinylApp {
         },
       }),
       arm: new ToneArm({ firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, timing: this.armTiming }),
+      hand: new RecordHand({ liftSeconds: c.recordHandLiftSeconds }),
       labelStock: new LabelStock({ labels: c.turntableLabels }),
       labelPrinter: new LabelPrinter({
         layout: {

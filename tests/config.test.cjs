@@ -81,6 +81,39 @@ test('arm settings out of range take their defaults', (t) => {
   assert.equal(VinylSettingsChecker.check({ ...VINYL_SETTINGS, armLiftedGrowPercent: 20 }).armLiftedGrowPercent, 20);
 });
 
+test('record-changing settings out of range take their defaults', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS, recordHandLiftSeconds: 10.5, recordLiftedGrowPercent: 21, recordCarriedPastEdgePx: 1001,
+  });
+  for (const key of ['recordHandLiftSeconds', 'recordLiftedGrowPercent', 'recordCarriedPastEdgePx']) {
+    assert.equal(checked[key], D[key], key);
+  }
+  const below = VinylSettingsChecker.check({ ...VINYL_SETTINGS, recordHandLiftSeconds: -0.1, recordLiftedGrowPercent: -1, recordCarriedPastEdgePx: -1 });
+  for (const key of ['recordHandLiftSeconds', 'recordLiftedGrowPercent', 'recordCarriedPastEdgePx']) {
+    assert.equal(below[key], D[key], key);
+  }
+});
+
+test('the record sounds keep their cues, and one missing a cue is dropped with a warning', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const unload = { file: 'u.wav', volumePercent: 100, recordLiftsSeconds: 0.2, recordGoneSeconds: 0.75, recordSleevedSeconds: 1.4 };
+  const load = { file: 'l.wav', volumePercent: 100, recordAppearsSeconds: 0.45, recordLandsSeconds: 1 };
+  const checked = VinylSettingsChecker.check({
+    ...VINYL_SETTINGS,
+    sounds: {
+      ...VINYL_SETTINGS.sounds,
+      recordUnload: [unload, { ...unload, file: 'v.wav', recordGoneSeconds: undefined }],
+      recordLoad: [load, { ...load, file: 'm.wav', recordLandsSeconds: undefined }],
+    },
+  });
+  assert.deepEqual(checked.sounds.recordUnload, [{ ...unload, playFromSeconds: 0 }]);
+  assert.deepEqual(checked.sounds.recordLoad, [{ ...load, playFromSeconds: 0 }]);
+  const warned = warn.mock.calls.map((c) => c.arguments[0]).join('\n');
+  assert.match(warned, /recordUnload\[1\]\.recordGoneSeconds/);
+  assert.match(warned, /recordLoad\[1\]\.recordLandsSeconds/);
+});
+
 test('bad labels are dropped, each with a warning naming it; none left means the defaults', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const good = { image: 'img/x.png', topInk: '#ffffff', bottomInk: '#000000' };

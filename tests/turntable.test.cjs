@@ -22,6 +22,12 @@ const VARIANTS = {
   scratch: { file: 'scratch' },
 };
 
+const OTHER_ALBUM = new Album({ id: 'zyxwvutsrqponmlkjihgfe', name: 'Rain Dogs', artist: 'Tom Waits' });
+// The record-changing sounds, used only by the tests that change records.
+const RECORD_VARIANTS = {
+  recordUnload: { file: 'unload', recordLiftsSeconds: 0.2, recordGoneSeconds: 1.0, recordSleevedSeconds: 1.4 },
+  recordLoad: { file: 'load', recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 },
+};
 const ARM_TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.4 });
 // From choosing an album (set up at once here): the arm cues (lift and swing, 1.6 s), the needle
 // is lowered (1 s) with the drop sound started 0.6 s in so its thump (0.4 s) comes as it lands,
@@ -56,7 +62,7 @@ async function settle() {
 }
 
 /** A turntable wired as the app wires it; returns it and what happened, with times. */
-function makeTurntable() {
+function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS } = {}) {
   const clock = new FakeClock();
   const events = [];
   const log = (what) => events.push({ at: clock.now, what });
@@ -93,8 +99,8 @@ function makeTurntable() {
   };
   const sounds = {
     unlock: () => {},
-    choose: (kind) => VARIANTS[kind] || null,
-    play: (variant) => { log(`sound ${variant.file}`); return true; },
+    choose: (kind) => VARIANTS[kind] || (recordSounds && recordVariants[kind]) || null,
+    play: (variant) => { if (!variant) { return false; } log(`sound ${variant.file}`); return true; },
     startCrackle: () => log('crackle on'),
     stopCrackle: () => log('crackle off'),
     setVolume: (v) => log(`sounds volume ${v}`),
@@ -123,9 +129,11 @@ function makeTurntable() {
   const problems = [];
   turntable.onProblem((problem) => problems.push(problem));
   turntable.onNeedle((move) => log(`needle ${move}`));
+  const records = [];
+  turntable.onRecord((move, detail) => { log(`record ${move}`); records.push({ move, ...detail }); });
   const what = () => events.map((e) => e.what);
   const at = (name) => (events.filter((e) => e.what === name).at(-1) || {}).at;   // the latest
-  return { turntable, guard, clock, events, what, at, device, api, problems };
+  return { turntable, guard, clock, events, what, at, device, api, problems, records };
 }
 
 /** An SDK-like state. */
@@ -189,7 +197,7 @@ test('after the last track the needle lifts from the run-out groove', async () =
   assert.equal(t.at('music paused') - start, 59500);
   assert.equal(t.at('sound lift') - start, 59500);
   assert.equal(t.at('crackle off') - start, 59500 + 3600);
-  assert.equal(t.at('needle lifting') - start, 59500 + 3600, 'the needle rides the run-out until then');
+  assert.equal(t.at('needle goingHome') - start, 59500 + 3600, 'the needle rides the run-out until then');
   assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
 });
 
@@ -200,7 +208,7 @@ test('leaving the album some other way stops the crackle at once, with no lift',
   t.guard.update(state('spotify:track:autoplay'));
   await settle();
   assert.equal(t.at('crackle off') - start, 0);
-  assert.equal(t.at('needle lifting') - start, 0);
+  assert.equal(t.at('needle goingHome') - start, 0);
   assert.ok(!t.what().includes('sound lift'));
   assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
 });
@@ -322,6 +330,144 @@ test('a bad arm timing falls back to the shipped times, with a warning; strict r
   assert.equal(new Turntable({ ...options, armTiming: ARM_TIMING }).armTiming, ARM_TIMING);
 });
 
+test('the first record onto an empty platter: the loading sound only, then the arm cues', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.equal(t.at('sound load'), 0);
+  assert.equal(t.at('record putOn'), 450);
+  assert.deepEqual(t.records, [{ move: 'putOn', album: ALBUM, seconds: 0.55 }]);
+  assert.equal(t.at('needle cueing'), 1000, 'once the record is set down');
+  assert.equal(t.at('needle lowering'), 2600);
+  assert.ok(!t.what().includes('sound unload'));
+});
+
+test('another album\'s record: the arm goes home, the record comes off, the new one goes on', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const start = t.clock.now;
+  const before = t.records.length;
+  t.turntable.playAlbum(OTHER_ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const since = (what) => t.at(what) - start;
+  assert.equal(since('needle goingHome'), 0);
+  assert.equal(since('sound unload'), 2000, 'once the arm has cleared the record');
+  assert.equal(since('record takenOff'), 2200);
+  assert.equal(since('sound load'), 3400, 'once the old record is in its sleeve');
+  assert.equal(since('record putOn'), 3850);
+  assert.equal(since('needle cueing'), 4400);
+  assert.equal(since('needle lowering'), 6000);
+  assert.deepEqual(t.records.slice(before), [
+    { move: 'takenOff', seconds: 0.8 }, { move: 'putOn', album: OTHER_ALBUM, seconds: 0.55 },
+  ]);
+});
+
+test('with the arm already home, the record comes off at once', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+  await t.turntable.albumEnded(AlbumEndGuard.REASON.LEFT_THE_ALBUM);   // the arm goes home
+  const start = t.clock.now;
+  const homes = t.what().filter((w) => w === 'needle goingHome').length;
+  t.turntable.playAlbum(OTHER_ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.equal(t.at('sound unload') - start, 0);
+  assert.equal(t.what().filter((w) => w === 'needle goingHome').length, homes, 'not sent home again');
+});
+
+test('the same album again keeps its record on: no record sounds', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const before = t.events.length;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const after = t.what().slice(before);
+  assert.ok(!after.includes('sound unload') && !after.includes('sound load'));
+  assert.ok(!after.some((w) => w.startsWith('record')));
+  assert.equal(after.filter((w) => w === 'needle cueing').length, 1);
+});
+
+test('an album given up while its record goes on: the record still goes on, the arm stays home', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.device.connectsTo = null;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.deepEqual(t.problems, [Turntable.PROBLEM.PLAYER_NOT_READY]);
+  assert.deepEqual(t.records.map((r) => r.move), ['putOn']);
+  assert.ok(!t.what().includes('needle cueing'));
+});
+
+test('another album chosen before the record came off: the first record is still on, so it stays', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  t.turntable.playAlbum(OTHER_ALBUM);
+  await settle();
+  await t.clock.advance(1000);                // the arm on its way home
+  const before = t.events.length;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const after = t.what().slice(before);
+  assert.ok(!after.includes('sound unload'));
+  assert.ok(after.includes('needle cueing'));
+  assert.ok(after.includes('needle lowering'));
+});
+
+test('another album chosen after the record came off: the new one just goes on', async () => {
+  const t = makeTurntable({ recordSounds: true });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  t.turntable.playAlbum(OTHER_ALBUM);
+  await settle();
+  await t.clock.advance(2500);                // the old record lifted off
+  const before = t.records.length;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.deepEqual(t.records.slice(before), [{ move: 'putOn', album: ALBUM, seconds: 0.55 }]);
+});
+
+test('record cues out of order are taken in order: nothing waits on an earlier cue', async () => {
+  const t = makeTurntable({
+    recordSounds: true,
+    recordVariants: {
+      recordUnload: { file: 'unload', recordLiftsSeconds: 0.5, recordGoneSeconds: 0.2, recordSleevedSeconds: 0.1 },
+      recordLoad: { file: 'load', recordAppearsSeconds: 0.6, recordLandsSeconds: 0.3 },
+    },
+  });
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const start = t.clock.now;
+  const before = t.records.length;
+  t.turntable.playAlbum(OTHER_ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  const since = (what) => t.at(what) - start;
+  assert.equal(since('sound unload'), 2000);
+  assert.equal(since('record takenOff'), 2500);
+  assert.equal(since('sound load'), 2500, 'in its sleeve no earlier than it lifted');
+  assert.equal(since('record putOn'), 3100);
+  assert.equal(since('needle cueing'), 3100, 'set down no earlier than it appeared');
+  assert.deepEqual(t.records.slice(before), [
+    { move: 'takenOff', seconds: 0 }, { move: 'putOn', album: OTHER_ALBUM, seconds: 0 },
+  ]);
+});
+
 test('the volume sets the music and the sounds together', async () => {
   const t = makeTurntable();
   await t.turntable.setVolume(0.3);
@@ -335,7 +481,9 @@ test('choosing another album while one plays pauses it first, then drops the nee
   t.turntable.playAlbum(ALBUM);
   await settle();
   await t.clock.advance(SOUND_MS);
-  assert.deepEqual(t.what().slice(before), ['crackle off', 'music paused', 'needle lowering', 'sound drop']);
+  // The same album's record stays on: the arm cues back over the first groove at once.
+  assert.deepEqual(t.what().slice(before), ['crackle off', 'needle cueing', 'music paused', 'needle lowering', 'sound drop']);
+  assert.equal(t.at('needle lowering') - t.at('needle cueing'), 1600);
 });
 
 test('a player that does not connect is a problem, and the turntable goes idle', async () => {
@@ -376,7 +524,7 @@ test('an album Spotify will not start stops everything and is reported', async (
   assert.equal(t.turntable.status(), Turntable.STATUS.IDLE);
   assert.deepEqual(t.problems, [Turntable.PROBLEM.ALBUM_REFUSED]);
   assert.equal(t.what().filter((w) => w.startsWith('crackle')).at(-1), 'crackle off');
-  assert.equal(t.what().filter((w) => w.startsWith('needle')).at(-1), 'needle lifting');
+  assert.equal(t.what().filter((w) => w.startsWith('needle')).at(-1), 'needle goingHome');
   t.device.state = state(TRACKS[2], { position: 59900 });
   await t.clock.advance(10000);
   assert.equal(t.what().filter((w) => w.startsWith('sound')).length, 1);   // the drop only: no lift

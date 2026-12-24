@@ -204,6 +204,15 @@ const VINYL_SETTINGS = {
   // How much bigger the raised arm is drawn, as it is nearer the eye. From 0 to 20.
   armLiftedGrowPercent: 2,
 
+  // Changing records: how long the hand takes to raise a record off the platter, or to set one
+  // down on it (the rest of the handling sound's time it carries the record). From 0 to 10.
+  recordHandLiftSeconds: 0.15,
+  // How much bigger a raised record is drawn, as it is nearer the eye. From 0 to 20.
+  recordLiftedGrowPercent: 3,
+  // How far past the window's left edge a record is carried off, so its shadow is out of sight
+  // too (in the deck picture's pixels). From 0 to 1000.
+  recordCarriedPastEdgePx: 40,
+
   // The platter's speed, in turns a minute: 33.33 for an LP.
   platterRpm: 33.33,
 
@@ -348,6 +357,24 @@ const VINYL_SETTINGS = {
     crackle: [
       { file: 'audio/crackle.wav', volumePercent: 100 },
     ],
+    // Taking a record off the platter and putting it in its sleeve, when another album goes on.
+    // recordLiftsSeconds: the record comes off the platter (the clack). recordGoneSeconds: it
+    // has been carried out of sight; from the lift to here matches recordLoad's appears-to-lands
+    // time, so a record goes off as fast as the next comes on (earlier: faster). recordSleevedSeconds:
+    // it is in its sleeve; the next record comes out of its own then. Played at the volume it was
+    // recorded at (100).
+    recordUnload: [
+      {
+        file: 'audio/record-unload-cover.wav', volumePercent: 100,
+        recordLiftsSeconds: 0.2, recordGoneSeconds: 0.75, recordSleevedSeconds: 1.4,
+      },
+    ],
+    // Taking a record out of its sleeve and setting it on the platter. recordAppearsSeconds: it
+    // comes into sight. recordLandsSeconds: it is set down on the platter (the clack). Played at
+    // the volume it was recorded at (100).
+    recordLoad: [
+      { file: 'audio/record-uncover-load.wav', volumePercent: 100, recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 },
+    ],
     // Skipping a track (when scratchOnNext or scratchOnPrevious is on).
     scratch: [
       { file: 'audio/scratch2.wav', volumePercent: 100 },
@@ -442,6 +469,9 @@ class VinylSettingsChecker {
     armSwingSeconds: 1.2,
     armHoverSeconds: 0.4,
     armLiftedGrowPercent: 2,
+    recordHandLiftSeconds: 0.15,
+    recordLiftedGrowPercent: 3,
+    recordCarriedPastEdgePx: 40,
     platterRpm: 33.33,
     platterSpinUpSeconds: 0.5,
     platterSpinDownSeconds: 1.0,
@@ -497,6 +527,11 @@ class VinylSettingsChecker {
       }],
       needleLift: [{ file: 'audio/needle-lift.wav', volumePercent: 141, playFromSeconds: 0, needleUpSeconds: 6.6 }],
       crackle: [{ file: 'audio/crackle.wav', volumePercent: 100 }],
+      recordUnload: [{
+        file: 'audio/record-unload-cover.wav', volumePercent: 100,
+        recordLiftsSeconds: 0.2, recordGoneSeconds: 0.75, recordSleevedSeconds: 1.4,
+      }],
+      recordLoad: [{ file: 'audio/record-uncover-load.wav', volumePercent: 100, recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 }],
       scratch: [
         { file: 'audio/scratch2.wav', volumePercent: 100 },
         { file: 'audio/scratch3.wav', volumePercent: 100 },
@@ -524,6 +559,8 @@ class VinylSettingsChecker {
     needleDrop: ['needleLandsSeconds', 'musicStartsSeconds', 'crackleStartsSeconds'],
     needleLift: ['needleUpSeconds'],
     crackle: [],
+    recordUnload: ['recordLiftsSeconds', 'recordGoneSeconds', 'recordSleevedSeconds'],
+    recordLoad: ['recordAppearsSeconds', 'recordLandsSeconds'],
     scratch: [],
   });
 
@@ -601,6 +638,9 @@ class VinylSettingsChecker {
       armSwingSeconds: num('armSwingSeconds', 0, 10),
       armHoverSeconds: num('armHoverSeconds', 0, 10),
       armLiftedGrowPercent: num('armLiftedGrowPercent', 0, 20),
+      recordHandLiftSeconds: num('recordHandLiftSeconds', 0, 10),
+      recordLiftedGrowPercent: num('recordLiftedGrowPercent', 0, 20),
+      recordCarriedPastEdgePx: num('recordCarriedPastEdgePx', 0, 1000),
       platterRpm: num('platterRpm', 1, 100),
       platterSpinUpSeconds: num('platterSpinUpSeconds', 0, 10),
       platterSpinDownSeconds: num('platterSpinDownSeconds', 0, 10),

@@ -36,6 +36,14 @@ class ArmTiming {
   cueSeconds() {
     return this.liftSeconds + this.swingSeconds;
   }
+
+  /**
+   * @returns {number} Seconds for the arm to clear the record on its way home: lift, hang, and
+   *   swing over its rest (setting it down on the rest comes after).
+   */
+  clearSeconds() {
+    return this.liftSeconds + this.hoverSeconds + this.swingSeconds;
+  }
 }
 
 /** The timing for an arm given a bad one (each user warns): the settings' shipped times. */

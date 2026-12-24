@@ -15,6 +15,7 @@ test('the times are kept, frozen; cueing is the lift and the swing', () => {
   assert.equal(timing.swingSeconds, 1.2);
   assert.equal(timing.hoverSeconds, 0.5);
   assert.equal(timing.cueSeconds(), 1.6);
+  assert.equal(timing.clearSeconds(), 2.1);
   assert.ok(Object.isFrozen(timing));
 });
 

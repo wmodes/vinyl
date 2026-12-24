@@ -140,6 +140,36 @@ test('the crackle loops while the turntable wants it and the listener has it on'
   assert.deepEqual(heard, ['start crackle.wav', 'stop crackle', 'start crackle.wav', 'stop crackle']);
 });
 
+test('stopping the crackle stops a needle-drop sound still playing, but not other sounds', async () => {
+  const { effects, context, heard } = await makeSounds();
+  effects.play(effects.choose('needleDrop'));
+  effects.play(effects.choose('needleLift'));
+  effects.startCrackle();
+  const [drop, lift, crackle] = context.sources;
+  effects.stopCrackle();
+  assert.equal(drop.stopped, true);
+  assert.equal(crackle.stopped, true);
+  assert.equal(lift.stopped, undefined);
+  effects.stopCrackle();   // stopped once only
+  assert.deepEqual(heard, ['start drop.wav', 'start lift.wav', 'start crackle.wav', 'stop crackle', 'stop drop.wav']);
+});
+
+test('a needle-drop sound that has played to its end is not stopped again', async () => {
+  const { effects, context, heard } = await makeSounds();
+  effects.play(effects.choose('needleDrop'));
+  const first = context.sources[0];
+  effects.play(effects.choose('needleDrop'));
+  const second = context.sources[1];
+  first.onended();   // the earlier drop's end does not forget the later one
+  effects.stopCrackle();
+  assert.equal(second.stopped, true);
+  effects.play(effects.choose('needleDrop'));
+  context.sources[2].onended();
+  effects.stopCrackle();
+  assert.equal(context.sources[2].stopped, undefined);
+  assert.deepEqual(heard, ['start drop.wav', 'start drop.wav', 'stop drop.wav', 'start drop.wav']);
+});
+
 test('the listener turning the crackle on does not start it between albums', async () => {
   const { effects, context } = await makeSounds();
   effects.setCrackleEnabled(false);

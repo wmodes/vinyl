@@ -1150,6 +1150,11 @@ body.signed-out #right-panel {
   overflow: hidden;
 }
 
+/* While a record is carried on or off, it may leave the deck (the panel clips it instead). */
+.tv-frame.tv-frame-open {
+  overflow: visible;
+}
+
 .tv-stage {
   position: absolute;
   left: 0;
@@ -1192,6 +1197,17 @@ body.signed-out #right-panel {
 
 .tv-disc.tv-empty {
   visibility: hidden;
+}
+
+/* A record held up off the platter casts a shadow, further off and softer the higher it is.
+   --record-raised goes from 0 (on the platter) to 1; the view sets it each frame. Only while
+   raised, so the turning record on the platter carries no filter. */
+.tv-disc.tv-disc-raised {
+  filter: drop-shadow(
+    calc(20px * var(--record-raised, 0))
+    calc(28px * var(--record-raised, 0))
+    calc(14px * var(--record-raised, 0))
+    rgba(0, 0, 0, .45));
 }
 
 /* The record turns about its middle, the spindle; the label and its print turn with it. */

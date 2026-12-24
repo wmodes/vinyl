@@ -69,10 +69,30 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   report by the clock. `SpotifyApiClient.getAlbumTracks` now gives each track's length.
 - Settings for the arm: `armFirstGrooveDeg`, `armLastGrooveDeg`, `armLiftSeconds`,
   `armLowerSeconds`, `armSwingSeconds`, `armHoverSeconds`, `armLiftedGrowPercent`.
-- `dev/turntable-bench.html`, a testbench: the Turntable view driven by a stand-in turntable and
-  player with a short album, with play, pause, resume and end buttons.
+- Records change. Choosing another album sends the arm home; once it has cleared the record the
+  unloading sound plays, and on its cues the record is raised off the platter and carried out
+  past the panel's left edge. Once it is in its sleeve the loading sound plays: the next record
+  is carried in from the left and set down on the sound's clack, and then the arm cues. An empty
+  platter gets only the loading; the same album again keeps its record on. A raised record is
+  drawn a little bigger, with a shadow (`RecordHand` carries it). Listeners hear the records
+  through `Turntable.onRecord` (`TAKEN_OFF`, `PUT_ON`), and the arm's cue and going home as the
+  needle moves `CUEING` and `GOING_HOME`.
+- Sounds `recordUnload` (`audio/record-unload-cover.wav`; cues `recordLiftsSeconds`,
+  `recordGoneSeconds`, `recordSleevedSeconds`) and `recordLoad` (`audio/record-uncover-load.wav`;
+  cues `recordAppearsSeconds`, `recordLandsSeconds`). The record goes off as fast as the next
+  comes on.
+- Settings `recordHandLiftSeconds`, `recordLiftedGrowPercent`, `recordCarriedPastEdgePx`.
+- `ArmTiming.clearSeconds`: from the arm's lift until it has swung clear of the record.
+  Mutation checks: one survivor, equivalent (the arm's cue checking that its album start is still
+  the current one; a new start cancels the old one's timers first).
+- `dev/turntable-bench.html`, a testbench: the app's own Turntable and Turntable view with a
+  pretend Spotify player playing a short album in silence, and the real handling and needle
+  sounds. Play the next album, the same album again, pause, resume, or skip to the end.
 
 ### Changed
+- The platter turns from the arm's cue until the arm goes home, so it has stopped before a record
+  comes off. A newly chosen album's label is read while its record is on its way, and put on
+  with it.
 - The label's copyright line is printed straight under the songs (`labelCopyrightZonePx`,
   `labelCopyrightSizesPx`), clear of the fine print some labels have round the rim; the curved
   rim line and its settings (`labelRim...`) are gone. The catalog number moved above the middle
@@ -83,6 +103,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - `img/` holds only artwork the app uses. The interface icons and logo, whose drawings
   `app.html` has inline, are in `img/ui/` (the logo as `spotify-vinyl-logo.svg`); three
   alternates the page doesn't use moved to `graphics/interface/`, with the design workarea.
+
+### Fixed
+- Lifting the needle (a pause, another album, a problem) stops the needle-drop sound too; its
+  recording ends in a few seconds of crackle, which kept playing after the needle had lifted if
+  it came early in the first track.
 
 ## [v1.3] - 2026-12-22
 

@@ -58,8 +58,9 @@ for the album and put back after.
   the platter; `PlatterMotor` turns the platter, `PlatterRim` streaks its strobe dots as it
   spins, `GrooveTexture` draws the grooves, `ToneArm` moves the arm across the record as the
   album plays (its place from `AlbumTimeline`; its times, shared with `Turntable` so the needle
-  sounds land with it, from `ArmTiming`), `LabelStock` picks the album's blank label, and
-  `LabelPrinter` prints the album's `LabelCopy` on it.
+  sounds land with it, from `ArmTiming`), `RecordHand` takes records off the platter and puts
+  them on, `LabelStock` picks the album's blank label, and `LabelPrinter` prints the album's
+  `LabelCopy` on it.
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: the artwork the app uses: the interface icons and logo
   in `img/ui/` (their drawings are inline in `app.html`), the turntable's pictures in
@@ -84,8 +85,10 @@ Testbenches in `dev/`, built on the app's own settings and classes (served the s
 
 - `dev/label-sheet.html`: one album printed on every blank label side by side, to check the
   labels' inks and the label layout settings. Choose the album and the zoom from the menus.
-- `dev/turntable-bench.html`: the Turntable view driven by a stand-in turntable and player, with a
-  short album: play, pause, resume and end it to watch the platter and the tone arm.
+- `dev/turntable-bench.html`: the app's own turntable and Turntable view with a pretend Spotify
+  player and a short album, and the real sounds: play the next album or the same one again,
+  pause, resume, or skip to the end, to watch and hear records change, the tone arm and the
+  needle. A line shows when each stage happened.
 
 ## Credits
 

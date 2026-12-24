@@ -1,5 +1,6 @@
 /**
- * SoundEffects: the turntable's sounds (needle drop, needle lift, scratch, crackle).
+ * SoundEffects: the turntable's sounds (needle drop, needle lift, scratch, crackle, and the
+ * records being taken off and put on).
  *
  * Each kind of sound is a list of variants from the settings; each play picks one at random.
  * A variant is the file plus its volume and any cue times the turntable times itself by (for
@@ -8,7 +9,9 @@
  *
  * The crackle has two switches: the turntable asks for it (startCrackle / stopCrackle) and the
  * listener can turn it off (setCrackleEnabled). It plays only when both are on. It starts and
- * stops abruptly, as a needle does.
+ * stops abruptly, as a needle does. The needle-drop recording carries on into crackle of its
+ * own, so when the turntable stops the crackle (the needle leaves the record) a drop sound still
+ * playing stops with it.
  *
  * All the sounds go through one master volume (setVolume), which follows the music's volume.
  * A variant may start partway into its file (playFromSeconds). Listeners hear each sound start
@@ -19,7 +22,7 @@
  */
 class SoundEffects {
   /** The kinds of sound, as named in the settings. */
-  static KINDS = Object.freeze(['needleDrop', 'needleLift', 'scratch', 'crackle']);
+  static KINDS = Object.freeze(['needleDrop', 'needleLift', 'scratch', 'crackle', 'recordUnload', 'recordLoad']);
 
   /**
    * @param {object} options
@@ -42,6 +45,7 @@ class SoundEffects {
     this.crackleWanted = false;
     this.crackleEnabled = true;
     this.crackleSource = null;
+    this.dropSource = null;     // the needle-drop sound while it plays, with its variant: {source, variant}
     this.soundListeners = [];
   }
 
@@ -120,7 +124,28 @@ class SoundEffects {
    * @returns {boolean} Whether it started (false when null or its file did not load).
    */
   play(variant) {
-    return this.start(variant, false) !== null;
+    const source = this.start(variant, false);
+    if (source !== null && this.isNeedleDrop(variant)) {
+      const playing = { source, variant };
+      this.dropSource = playing;
+      source.onended = () => {
+        if (this.dropSource === playing) {
+          this.dropSource = null;
+        }
+      };
+    }
+    return source !== null;
+  }
+
+  /**
+   * Whether a variant is one of the needle-drop sounds.
+   *
+   * @param {object} variant
+   * @returns {boolean}
+   */
+  isNeedleDrop(variant) {
+    const drops = this.sounds.needleDrop;
+    return Array.isArray(drops) && drops.includes(variant);
   }
 
   /**
@@ -141,10 +166,15 @@ class SoundEffects {
     this.syncCrackle();
   }
 
-  /** The turntable stops the crackle. */
+  /** The turntable stops the crackle: the loop, and the tail of a drop sound still playing. */
   stopCrackle() {
     this.crackleWanted = false;
     this.syncCrackle();
+    if (this.dropSource !== null) {
+      this.dropSource.source.stop();
+      this.report('stop', this.dropSource.variant.file);
+      this.dropSource = null;
+    }
   }
 
   /**

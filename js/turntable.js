@@ -2,8 +2,11 @@
  * Turntable: plays one album as a record.
  *
  * Playing an album: the turntable takes over the listener's Spotify playback, sets the album
- * order (no shuffle, no repeat; the listener's own settings are saved), and drops the needle,
- * once the tone arm has had time to cue over the first groove. The needle is lowered, and the
+ * order (no shuffle, no repeat; the listener's own settings are saved), and meanwhile puts the
+ * album's record on the platter: another album's record is taken off first (the arm sent home,
+ * the unloading sound, then the loading sound; an empty platter gets only the loading), and the
+ * same album's record stays on. The record moves on the sounds' cue times. Then the arm cues
+ * over the first groove, and once both are done the needle drops. The needle is lowered, and the
  * drop sound is started so its thump comes as the needle lands (its needleLandsSeconds cue, the
  * arm's lowering time from ArmTiming). The music starts when the lead-in groove is over, and the
  * crackle when the drop is past its loud part (cue times of the drop sound). Pause lifts the
@@ -15,9 +18,9 @@
  * needle-lift sound plays after the music, and the needle comes up and the crackle stops at
  * the lift sound's needleUpSeconds cue. The listener's settings are put back then.
  *
- * Listeners hear about status changes (onChange), the needle going down and coming up
- * (onNeedle), and problems (onProblem), and can ask how far into the album a player state is
- * (albumTime), from the album's tracks laid end to end.
+ * Listeners hear about status changes (onChange), the tone arm's moves (onNeedle), records
+ * going on and off the platter (onRecord), and problems (onProblem), and can ask how far into
+ * the album a player state is (albumTime), from the album's tracks laid end to end.
  *
  * Usable in the browser as a plain script (defines the global Turntable) and in Node for tests
  * (module.exports). Needs the globals Album, AlbumEndGuard, AlbumTimeline, ArmTiming,
@@ -37,10 +40,18 @@ class Turntable {
   /** The first track before the album's track list has been read. */
   static NO_TRACK = Object.freeze({ name: '', artist: '' });
 
-  /** The needle's moves, told to onNeedle listeners. */
+  /** The tone arm's moves, told to onNeedle listeners; their times are ArmTiming's. */
   static NEEDLE = Object.freeze({
-    LOWERING: 'lowering',  // the cue lever is setting the needle down; it lands after ArmTiming's lowerSeconds
-    LIFTING: 'lifting',    // the needle is leaving the record now
+    CUEING: 'cueing',          // the arm lifts and swings over the first groove, where it hangs
+    LOWERING: 'lowering',      // the cue lever is setting the needle down; it lands after lowerSeconds
+    LIFTING: 'lifting',        // the needle is leaving the record now (the arm stays over it)
+    GOING_HOME: 'goingHome',   // the arm lifts, hangs, swings home and is set on its rest
+  });
+
+  /** Records going on and off the platter, told to onRecord listeners with a detail. */
+  static RECORD = Object.freeze({
+    TAKEN_OFF: 'takenOff',     // the record comes off the platter now; out of sight after detail.seconds
+    PUT_ON: 'putOn',           // detail.album's record comes into sight now; set on the platter after detail.seconds
   });
 
   static PROBLEM = Object.freeze({
@@ -112,6 +123,9 @@ class Turntable {
     this.timers = new Set();
     this.changeListeners = [];
     this.needleListeners = [];
+    this.recordListeners = [];
+    this.recordAlbum = null;    // the album whose record is on the platter (or on its way on)
+    this.armAway = false;       // whether the arm has left its rest
     this.problemListeners = [];
     this.firstTrackHeard = Turntable.NO_TRACK;
     this.timeline = null;       // the album's tracks laid end to end, once read
@@ -169,10 +183,9 @@ class Turntable {
     this.firstTrackHeard = Turntable.NO_TRACK;
     this.timeline = null;
     this.setStatus(Turntable.STATUS.STARTING, album);
-    // The arm cues over the first groove while the album is set up; the needle drops after both.
-    let armCued;
-    const cued = new Promise((resolve) => { armCued = resolve; });
-    this.later(Math.round(this.armTiming.cueSeconds() * 1000), armCued);
+    // The record goes on and the arm cues over it while the album is set up; the needle drops
+    // after both.
+    const onDeck = this.putRecordOn(album, run);
     if (wasPlaying) {
       await this.device.pause();
     }
@@ -203,12 +216,77 @@ class Turntable {
     }
     this.guard.watch(trackUris);
     this.later(this.needleDropDelayMs, async () => {
-      await cued;
+      await onDeck;
       if (run === this.run) {
         this.dropNeedle(album, deviceId, trackUris[0]);
       }
     });
     return true;
+  }
+
+  /**
+   * Get the album's record onto the platter, then cue the arm over it. Another album's record
+   * comes off first: the arm is sent home if it is out, and once it has cleared the record the
+   * unloading sound plays; the record lifts and is carried off on its cues, and when it is in its
+   * sleeve the loading sound plays, the new record coming on on its cues. An empty platter gets
+   * only the loading; the album's own record stays on. If the album is given up meanwhile the
+   * record still goes on, but the arm is not cued.
+   *
+   * @param {Album} album
+   * @param {object} run The album start this belongs to; a newer one stops it.
+   * @returns {Promise<void>} Resolves once the arm has cued over the record.
+   */
+  putRecordOn(album, run) {
+    const ms = (seconds) => Math.round(seconds * 1000);
+    return new Promise((cued) => {
+      const cue = () => {
+        if (run !== this.run || this.currentStatus !== Turntable.STATUS.STARTING) {
+          return;
+        }
+        this.armAway = true;
+        this.tellNeedle(Turntable.NEEDLE.CUEING);
+        this.later(ms(this.armTiming.cueSeconds()), cued);
+      };
+      const load = () => {
+        const sound = this.sounds.choose('recordLoad');
+        this.sounds.play(sound);
+        const appearsMs = sound ? ms(sound.recordAppearsSeconds) : 0;
+        const landsMs = sound ? Math.max(appearsMs, ms(sound.recordLandsSeconds)) : 0;
+        this.later(appearsMs, () => {
+          this.recordAlbum = album;
+          this.tellRecord(Turntable.RECORD.PUT_ON, { album, seconds: (landsMs - appearsMs) / 1000 });
+        });
+        this.later(landsMs, cue);
+      };
+      const unload = () => {
+        const sound = this.sounds.choose('recordUnload');
+        this.sounds.play(sound);
+        const liftsMs = sound ? ms(sound.recordLiftsSeconds) : 0;
+        const goneMs = sound ? Math.max(liftsMs, ms(sound.recordGoneSeconds)) : 0;
+        const sleevedMs = sound ? Math.max(goneMs, ms(sound.recordSleevedSeconds)) : 0;
+        this.later(liftsMs, () => {
+          this.recordAlbum = null;
+          this.tellRecord(Turntable.RECORD.TAKEN_OFF, { seconds: (goneMs - liftsMs) / 1000 });
+        });
+        this.later(sleevedMs, load);
+      };
+      if (this.recordAlbum && this.recordAlbum.id === album.id) {
+        cue();
+      } else if (!this.recordAlbum) {
+        load();
+      } else if (this.armAway) {
+        this.sendArmHome();
+        this.later(ms(this.armTiming.clearSeconds()), unload);
+      } else {
+        unload();
+      }
+    });
+  }
+
+  /** Send the arm home: lifted, swung to its rest, set down. */
+  sendArmHome() {
+    this.armAway = false;
+    this.tellNeedle(Turntable.NEEDLE.GOING_HOME);
   }
 
   /**
@@ -255,7 +333,6 @@ class Turntable {
           this.cancelTimers();
           this.guard.stopWatching();
           this.sounds.stopCrackle();
-          this.tellNeedle(Turntable.NEEDLE.LIFTING);
           this.fail(Turntable.PROBLEM.ALBUM_REFUSED);
         }
       });
@@ -396,7 +473,7 @@ class Turntable {
       this.liftNeedle();
     } else {
       this.sounds.stopCrackle();
-      this.tellNeedle(Turntable.NEEDLE.LIFTING);
+      this.sendArmHome();
     }
     const restored = await this.settingsKeeper.restore(this.device.deviceId);
     if (restored === PlaybackSettingsKeeper.RESTORE.NOT_APPLIED) {
@@ -405,8 +482,8 @@ class Turntable {
   }
 
   /**
-   * Play the needle lift; the needle comes up and the crackle stops at its needleUpSeconds cue
-   * (counted from where the sound starts playing, its playFromSeconds).
+   * Play the needle lift; the needle comes up, the crackle stops and the arm goes home at its
+   * needleUpSeconds cue (counted from where the sound starts playing, its playFromSeconds).
    */
   liftNeedle() {
     const lift = this.sounds.choose('needleLift');
@@ -414,7 +491,7 @@ class Turntable {
     const upMs = lift ? Math.max(0, Math.round((lift.needleUpSeconds - lift.playFromSeconds) * 1000)) : 0;
     this.later(upMs, () => {
       this.sounds.stopCrackle();
-      this.tellNeedle(Turntable.NEEDLE.LIFTING);
+      this.sendArmHome();
     });
   }
 
@@ -432,7 +509,7 @@ class Turntable {
   }
 
   /**
-   * Listen to the needle going down and coming up.
+   * Listen to the tone arm's moves: cueing, lowering, lifting, going home.
    *
    * @param {Function} listener Called with a Turntable.NEEDLE.
    * @returns {Function} Call it to stop listening.
@@ -451,6 +528,30 @@ class Turntable {
    */
   tellNeedle(move) {
     this.needleListeners.forEach((listener) => listener(move));
+  }
+
+  /**
+   * Listen to records going on and off the platter.
+   *
+   * @param {Function} listener Called with (move, detail): a Turntable.RECORD, and for TAKEN_OFF
+   *   {seconds} until it is out of sight, for PUT_ON {album, seconds} until it is set down.
+   * @returns {Function} Call it to stop listening.
+   */
+  onRecord(listener) {
+    this.recordListeners.push(listener);
+    return () => {
+      this.recordListeners = this.recordListeners.filter((l) => l !== listener);
+    };
+  }
+
+  /**
+   * Tell the listeners a record is moving.
+   *
+   * @param {string} move A Turntable.RECORD.
+   * @param {object} detail
+   */
+  tellRecord(move, detail) {
+    this.recordListeners.forEach((listener) => listener(move, detail));
   }
 
   /**
@@ -475,6 +576,7 @@ class Turntable {
   fail(problem) {
     this.timeline = null;
     this.setStatus(Turntable.STATUS.IDLE, null);
+    this.sendArmHome();
     this.problemListeners.forEach((listener) => listener(problem));
     return false;
   }

@@ -4,12 +4,15 @@
 <meta charset="utf-8">
 <title>Turntable bench</title>
 <!--
-  Turntable bench: the app's Turntable view (TurntableView with its ToneArm, PlatterMotor,
-  PlatterRim, LabelStock, LabelPrinter), built from the app's own settings, driven by a stand-in
-  turntable and player instead of Spotify, with no sounds. The stand-in turntable moves the needle
-  as the real one does: lowered once the arm has cued, the music after the lead-in, lowered on
-  resume with the music as it lands, lifted on pause and at the end. The album is short, so the
-  arm's whole crossing can be watched: press "play album", then pause, resume, end, or play another.
+  Turntable bench: the app's own Turntable (with its AlbumEndGuard, SoundEffects and ArmTiming)
+  and Turntable view (with its ToneArm, RecordHand, PlatterMotor, PlatterRim, LabelStock and
+  LabelPrinter), built from the app's own settings, with a stand-in for Spotify: a pretend player
+  playing a short album in silence. The record-handling and needle sounds are the real ones, so
+  the record change, the needle drop, pause and resume, and the run-out lift can be watched and
+  heard together without signing in.
+  "play next album" plays another album each press (the first goes onto an empty platter);
+  "play same album" plays the one on the platter again; "skip to the end" jumps to the last few
+  seconds, so the run-out and the arm going home come soon.
   Open http://127.0.0.1:8000/dev/turntable-bench.html with the repo served from its root.
 -->
 <link rel="stylesheet" href="../css/app.css">
@@ -22,11 +25,12 @@
 </head>
 <body>
 <div class="bar">
-  <button id="play">play album</button>
+  <button id="next">play next album</button>
+  <button id="same">play same album</button>
   <button id="pause">pause</button>
   <button id="resume">resume</button>
-  <button id="end">end album</button>
-  album length <select id="length"><option value="20">1 min</option><option value="60" selected>3 min</option><option value="600">30 min</option></select>
+  <button id="end">skip to the end</button>
+  each track <select id="length"><option value="20">20 s</option><option value="60" selected>1 min</option><option value="600">10 min</option></select>
   <span id="state"></span>
 </div>
 <div id="turntable"></div>
@@ -34,26 +38,24 @@
 <script src="../js/value-check.js"></script>
 <script src="../js/config.js"></script>
 <script src="../js/album.js"></script>
+<script src="../js/playback-settings.js"></script>
+<script src="../js/playback-settings-keeper.js"></script>
 <script src="../js/album-end-guard.js"></script>
 <script src="../js/album-timeline.js"></script>
 <script src="../js/arm-timing.js"></script>
+<script src="../js/sound-effects.js"></script>
 <script src="../js/turntable.js"></script>
 <script src="../js/label-copy.js"></script>
 <script src="../js/label-stock.js"></script>
 <script src="../js/platter-motor.js"></script>
 <script src="../js/platter-rim.js"></script>
 <script src="../js/tone-arm.js"></script>
+<script src="../js/record-hand.js"></script>
 <script src="../js/groove-texture.js"></script>
 <script src="../js/label-printer.js"></script>
 <script src="../js/turntable-view.js"></script>
 <script>
   const c = VINYL_CONFIG;
-  const S = Turntable.STATUS;
-  const SETUP_SECONDS = 1;     // the stand-in for setting the album up
-  const LEAD_IN_SECONDS = 3.1; // from the needle landing to the music (the drop sound's cues)
-  const timing = new ArmTiming({
-    liftSeconds: c.armLiftSeconds, lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
-  });
   const ALBUMS = [
     { id: '1vz94WpXDVYIEGja8cjFNa', name: 'Blue', artist: 'Joni Mitchell', year: '1971' },
     { id: '0YZ6cqLTiwUJr2iOjo9y3g', name: 'Rain Dogs', artist: 'Tom Waits', year: '1985' },
@@ -61,33 +63,20 @@
   ].map((a) => new Album(a));
   let albumIndex = -1;
 
-  // A stand-in Turntable: its status, its album, and how far into the album a report is.
-  const turntable = {
-    current: S.IDLE, currentAlbum: null, timeline: null, listeners: [], needleListeners: [],
-    status() { return this.current; },
-    album() { return this.currentAlbum; },
-    onChange(fn) { this.listeners.push(fn); },
-    onNeedle(fn) { this.needleListeners.push(fn); },
-    needle(move) { this.needleListeners.forEach((fn) => fn(move)); },
-    set(status, album) { this.current = status; this.currentAlbum = album; this.listeners.forEach((fn) => fn(status, album)); },
-    albumTime(state) {
-      const elapsed = this.timeline && state ? this.timeline.elapsedSeconds(AlbumEndGuard.currentUris(state), state.position) : null;
-      return elapsed === null ? null : { elapsedSeconds: elapsed, totalSeconds: this.timeline.totalSeconds };
-    },
-  };
-
-  // A stand-in player: three tracks; reports on starting, pausing, resuming and changing track,
-  // as the Spotify player does.
+  // A pretend Spotify player: plays the album's tracks in silence, and reports on starting,
+  // pausing, resuming and changing track, as the Spotify player does.
   const player = {
-    listeners: [], tracks: [], startedAt: 0, positionMs: 0, paused: true, trackIndex: -1,
-    onStateChange(fn) { this.listeners.push(fn); },
+    deviceId: 'bench', listeners: [], tracks: [], startedAt: 0, positionMs: 0, paused: true, trackIndex: -1,
+    onStateChange(fn) { this.listeners.push(fn); return () => {}; },
+    connect: async () => 'bench',
+    waitForState: async () => null,
+    async currentState() { return this.state(); },
+    async pause() { if (!this.paused) { this.positionMs = this.elapsedMs(); this.paused = true; this.report(); } return true; },
+    async resume() { if (this.paused && this.tracks.length) { this.startedAt = performance.now(); this.paused = false; this.report(); } return true; },
+    async nextTrack() { return true; },
+    async previousTrack() { return true; },
+    async setVolume() { return true; },
     elapsedMs() { return this.positionMs + (this.paused ? 0 : performance.now() - this.startedAt); },
-    report() {
-      const at = this.where();
-      const state = { paused: this.paused, position: at.positionMs, duration: at.track.seconds * 1000,
-        track_window: { current_track: { uri: at.track.uri } } };
-      this.listeners.forEach((fn) => fn(state));
-    },
     where() {
       let ms = this.elapsedMs();
       for (const [i, track] of this.tracks.entries()) {
@@ -96,11 +85,58 @@
       }
       return null;
     },
-    start(tracks) { this.tracks = tracks; this.positionMs = 0; this.paused = false; this.startedAt = performance.now(); this.trackIndex = 0; this.report(); },
-    pause() { this.positionMs = this.elapsedMs(); this.paused = true; this.report(); },
-    resume() { this.startedAt = performance.now(); this.paused = false; this.report(); },
-    stop() { this.positionMs = this.elapsedMs(); this.paused = true; this.tracks = []; },
+    state() {
+      const at = this.where();
+      return at && {
+        paused: this.paused, position: Math.round(at.positionMs), duration: at.track.seconds * 1000,
+        track_window: { current_track: { uri: at.track.uri, name: at.track.name } },
+      };
+    },
+    report() { const state = this.state(); if (state) { this.listeners.forEach((fn) => fn(state)); } },
+    play(tracks) { this.tracks = tracks; this.positionMs = 0; this.paused = false; this.startedAt = performance.now(); this.trackIndex = 0; this.report(); },
+    skipToEnd() {
+      const total = this.tracks.reduce((sum, t) => sum + t.seconds * 1000, 0);
+      this.positionMs = Math.max(0, total - 4000);
+      this.startedAt = performance.now();
+      this.report();
+    },
   };
+
+  // A pretend Web API: the album's three tracks, played on the pretend player.
+  const tracksOf = (albumId) => {
+    const album = ALBUMS.find((a) => a.id === albumId);
+    const seconds = Number(document.getElementById('length').value);
+    return [1, 2, 3].map((n) => ({ uri: `spotify:track:${album.id}${n}`, name: `Track ${n}`, artist: album.artist, seconds }));
+  };
+  const api = {
+    getAlbumTracks: async (albumId) => tracksOf(albumId),
+    getPlaybackState: async () => null,
+    transferPlayback: async () => true,
+    playAlbum: async (albumId) => { player.play(tracksOf(albumId)); return true; },
+  };
+  const settingsKeeper = {   // nothing to save or put back
+    remember() {}, savedSettings: () => 'bench', setAlbumOrder: async () => true,
+    restore: async () => PlaybackSettingsKeeper.RESTORE.RESTORED,
+  };
+
+  const sounds = new SoundEffects({
+    sounds: c.sounds, AudioContextClass: window.AudioContext, volume: c.startVolumePercent / 100,
+    fetchFn: (file) => fetch(`../${file}`),
+  });
+  sounds.load();
+  let turntable = null;
+  const guard = new AlbumEndGuard({
+    leadMs: c.albumEndLeadMilliseconds, pause: () => player.pause(), onEnd: (reason) => turntable.albumEnded(reason),
+  });
+  player.onStateChange((state) => guard.update(state));
+  const armTiming = new ArmTiming({
+    liftSeconds: c.armLiftSeconds, lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
+  });
+  turntable = new Turntable({
+    device: player, api, guard, settingsKeeper, sounds, armTiming,
+    needleDropDelayMs: Math.round(c.needleDropDelaySeconds * 1000), settingsWaitMs: 1000,
+    scratchOnNext: false, scratchOnPrevious: false,
+  });
 
   window.view = new TurntableView({   // on window, to poke at from the console
     container: document.getElementById('turntable'),
@@ -109,7 +145,8 @@
       reflectionImage: `../${c.turntableReflectionImage}`, armImage: `../${c.turntableArmImage}`,
       recordAtPx: c.turntableRecordAtPx, reflectionAtPx: c.turntableReflectionAtPx,
       armHingeAtPx: c.turntableArmHingeAtPx, armHingeInImagePx: c.turntableArmHingeInImagePx,
-      armLiftedGrowPercent: c.armLiftedGrowPercent, labelDiameterPx: c.labelDiameterPx,
+      armLiftedGrowPercent: c.armLiftedGrowPercent, recordLiftedGrowPercent: c.recordLiftedGrowPercent,
+      recordCarriedPastEdgePx: c.recordCarriedPastEdgePx, labelDiameterPx: c.labelDiameterPx,
     },
     shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
     grooves: { radiiPx: c.grooveRadiiPx, spacingPx: c.grooveSpacingPx, darkestPercent: c.grooveDarkestPercent, arcDeg: c.grooveArcDeg },
@@ -120,7 +157,8 @@
       strobe: { rowRadiiPx: c.strobeRowRadiiPx, centerDeg: c.strobeCenterDeg, rowDots: c.strobeRowDots,
         frozenDots: c.strobeFrozenDots, streakDots: c.strobeStreakDots },
     }),
-    arm: new ToneArm({ firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, timing }),
+    arm: new ToneArm({ firstGrooveDeg: c.armFirstGrooveDeg, lastGrooveDeg: c.armLastGrooveDeg, timing: armTiming }),
+    hand: new RecordHand({ liftSeconds: c.recordHandLiftSeconds }),
     labelStock: new LabelStock({ labels: c.turntableLabels.map((l) => ({ ...l, image: `../${l.image}` })) }),
     labelPrinter: new LabelPrinter({
       layout: {
@@ -139,55 +177,36 @@
     fontsReady: document.fonts.ready,
   });
 
-  let timers = [];
-  const later = (seconds, fn) => timers.push(setTimeout(fn, seconds * 1000));
-  const cancelAll = () => { timers.forEach(clearTimeout); timers = []; };
-  document.getElementById('play').onclick = () => {
-    cancelAll();
-    player.stop();
-    albumIndex = (albumIndex + 1) % ALBUMS.length;
-    const album = ALBUMS[albumIndex];
-    const seconds = Number(document.getElementById('length').value);
-    const tracks = [1, 2, 3].map((n) => ({ uri: `${album.id}:${n}`, seconds }));
-    turntable.timeline = new AlbumTimeline(tracks);
-    turntable.set(S.STARTING, album);
-    const drop = Math.max(SETUP_SECONDS, timing.cueSeconds());
-    later(drop, () => turntable.needle(Turntable.NEEDLE.LOWERING));
-    later(drop + timing.lowerSeconds + LEAD_IN_SECONDS, () => { turntable.set(S.PLAYING, album); player.start(tracks); });
-  };
-  document.getElementById('pause').onclick = () => {
-    if (turntable.status() !== S.PLAYING) return;
-    cancelAll();
-    turntable.set(S.PAUSED, turntable.album());
-    turntable.needle(Turntable.NEEDLE.LIFTING);
-    if (!player.paused) player.pause();
-  };
-  document.getElementById('resume').onclick = () => {
-    if (turntable.status() !== S.PAUSED) return;
-    turntable.set(S.PLAYING, turntable.album());
-    turntable.needle(Turntable.NEEDLE.LOWERING);
-    later(timing.lowerSeconds, () => player.resume());
-  };
-  const end = () => {
-    cancelAll();
-    player.stop();
-    turntable.set(S.ENDED, turntable.album());
-    turntable.needle(Turntable.NEEDLE.LIFTING);
-  };
-  document.getElementById('end').onclick = () => { if (turntable.album()) end(); };
+  // The status line: the album, its status, and each stage since the last press, in seconds.
+  let pressedAt = 0;
+  const stages = [];
+  const note = (what) => stages.push(`${what} ${((performance.now() - pressedAt) / 1000).toFixed(1)}`);
+  turntable.onNeedle((move) => note(move));
+  turntable.onRecord((move) => note(move));
+  turntable.onChange((status) => { if (!stages.length || !stages[stages.length - 1].startsWith(status)) note(status); });
+  const press = () => { pressedAt = performance.now(); stages.length = 0; };
 
-  // The player reports each new track, and the album ends after its last.
+  document.getElementById('next').onclick = () => {
+    press();
+    albumIndex = (albumIndex + 1) % ALBUMS.length;
+    turntable.playAlbum(ALBUMS[albumIndex]);
+  };
+  document.getElementById('same').onclick = () => { if (albumIndex >= 0) { press(); turntable.playAlbum(ALBUMS[albumIndex]); } };
+  document.getElementById('pause').onclick = () => { press(); turntable.pause(); };
+  document.getElementById('resume').onclick = () => { press(); turntable.resume(); };
+  document.getElementById('end').onclick = () => {
+    if (turntable.status() === Turntable.STATUS.PLAYING) { press(); player.skipToEnd(); }
+  };
+
+  // The pretend player reports each new track, as Spotify's does.
   const stateLine = document.getElementById('state');
   setInterval(() => {
-    if (turntable.status() === S.PLAYING && player.tracks.length) {
-      const total = turntable.timeline.totalSeconds;
-      const elapsed = player.elapsedMs() / 1000;
-      if (elapsed >= total) { end(); return; }
+    if (!player.paused && player.tracks.length) {
       const at = player.where();
       if (at.index !== player.trackIndex) { player.trackIndex = at.index; player.report(); }
     }
-    const t = turntable.timeline ? `${Math.floor(player.elapsedMs() / 1000)} s of ${turntable.timeline.totalSeconds} s` : '';
-    stateLine.textContent = `${turntable.status()} ${t}`;
+    const album = turntable.album();
+    stateLine.textContent = `${album ? album.name : 'no album'} · ${stages.join(' · ')}`;
   }, 250);
 </script>
 </body>
