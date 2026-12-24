@@ -51,6 +51,7 @@ for the album and put back after.
   sign in), `SpotifyApiClient` (Web API requests), `SpotifyPlaybackDevice` (the page as a player).
 - The page: `TurntableControls` (the control bar), `SearchBox`, `AlbumGrid`, `RecentsList`,
   `HomePanel` (the home page's shelf), `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`;
+  `DeckMover` puts the turntable beside the home page's card, small, or in the Turntable panel;
   `RecordKeeper` remembers recent albums, "Jump back in" (throwbacks) and play counts;
   `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row; `BrowsePanel` shows
   past searches (kept by `SearchKeeper`) or a search's results; `Album` is one album.

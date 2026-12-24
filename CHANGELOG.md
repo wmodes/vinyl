@@ -69,6 +69,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   report by the clock. `SpotifyApiClient.getAlbumTracks` now gives each track's length.
 - Settings for the arm: `armFirstGrooveDeg`, `armLastGrooveDeg`, `armLiftSeconds`,
   `armLowerSeconds`, `armSwingSeconds`, `armHoverSeconds`, `armLiftedGrowPercent`.
+- A small, working turntable on Home, beside the "On the turntable" card: the same deck as the
+  Turntable panel's, moved between the two (`DeckMover`), so the record, the arm and the platter
+  carry on. Clicking it grows it into the Turntable panel; going Home shrinks it back into its
+  place (the browser's view transitions, over `--deck-move-seconds`; none with reduced motion
+  asked for). The card and the turntable share one height, `--shelf-turntable-height`, which
+  grows with the window; the turntable takes the deck picture's shape (the view sets
+  `--deck-aspect-ratio`) and the card the rest of the width. `PanelSwitcher` makes its change
+  inside a `transition` it is handed.
 - Records change. Choosing another album sends the arm home; once it has cleared the record the
   unloading sound plays, and on its cues the record is raised off the platter and carried out
   past the panel's left edge. Once it is in its sleeve the loading sound plays: the next record
@@ -91,6 +99,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   skip to the end.
 
 ### Changed
+- The "On the turntable" card is the turntable row's height, its cover filling it, and takes the
+  width the small turntable leaves (it was at most 640px wide, the space beside it kept).
 - The tone arm picture's tube is more even in width and its edges smoother, the jagged edge
   near the cartridge filled (`img/turntable/tone-arm-upscale.png`, from
   `graphics/turntable/tone arm upscale.png`). `graphics/turntable/tone arm tube mask.png` is the

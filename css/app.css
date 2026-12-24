@@ -1,5 +1,12 @@
 
 :root {
+  /* How long the turntable takes to grow from its spot on Home into the Turntable panel, or
+     shrink back. Longer is a slower, grander move; shorter is snappier. */
+  --deck-move-seconds: .45s;
+  /* The height of the home page's turntable row: the "On the turntable" card and the small
+     turntable beside it, which grows with the window between the two limits. Taller makes the
+     card's cover and the turntable bigger; the card gives up width to the turntable. */
+  --shelf-turntable-height: clamp(240px, 24vw, 400px);
   --background-noise: url(data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIzMDAiIGhlaWdodD0iMzAwIj48ZmlsdGVyIGlkPSJhIiB4PSIwIiB5PSIwIj48ZmVUdXJidWxlbmNlIHR5cGU9ImZyYWN0YWxOb2lzZSIgYmFzZUZyZXF1ZW5jeT0iLjc1IiBzdGl0Y2hUaWxlcz0ic3RpdGNoIi8+PGZlQ29sb3JNYXRyaXggdHlwZT0ic2F0dXJhdGUiIHZhbHVlcz0iMCIvPjwvZmlsdGVyPjxwYXRoIGZpbHRlcj0idXJsKCNhKSIgb3BhY2l0eT0iLjA1IiBkPSJNMCAwaDMwMHYzMDBIMHoiLz48L3N2Zz4=);
   --buddy-feed-width: 270px;
   --scrollbar-vertical-size: 16px;
@@ -682,6 +689,39 @@ button[data-ctr="turntable"] {
   height: 0 !important;   /* beats the measured height HomePanel sets just before */
 }
 
+/* The home page's turntable row, --shelf-turntable-height tall: the card, then the turntable
+   itself beside it, small and working (DeckMover puts it in #shelf-deck while Home shows). The
+   turntable is the row's height and the deck picture's shape (--deck-aspect-ratio, which the
+   Turntable view sets); the card takes the rest of the width. Nothing inside the turntable sizes
+   its box, so it is the same size however Home is reached. Clicking it opens the Turntable
+   panel. A record carried off is clipped at its edge, so it does not slide over the card. */
+#shelf-turntable {
+  display: flex;
+  gap: 24px;
+  height: var(--shelf-turntable-height);
+}
+
+#shelf-turntable > .turntable-card {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.shelf-deck {
+  flex: none;
+  height: 100%;
+  cursor: pointer;
+}
+
+.shelf-deck:hover {
+  filter: brightness(1.08);
+}
+
+.shelf-deck > #turntable {
+  height: 100%;
+  aspect-ratio: var(--deck-aspect-ratio, 4 / 3);   /* until the deck picture has loaded */
+  overflow: hidden;
+}
+
 /* The album on the turntable (or the last one played), as Spotify's album header: the card is
    the cover's color (HomePanel sets --card-color from CoverColorPicker) darkening toward the
    bottom under a black gradient; a large soft shadow lifts the cover off it. Spotify's grey
@@ -691,7 +731,7 @@ button[data-ctr="turntable"] {
   display: flex;
   align-items: flex-end;
   gap: 24px;
-  max-width: 640px;   /* the space to its right is kept for later */
+  box-sizing: border-box;
   padding: 24px;
   background-color: var(--card-color);
   background-image: linear-gradient(transparent 0, rgba(0, 0, 0, .5) 100%);
@@ -708,7 +748,7 @@ button[data-ctr="turntable"] {
 }
 
 .turntable-card-cover {
-  width: clamp(128px, 18vw, 232px);
+  height: 100%;   /* the card's height, inside its padding */
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 4px;
@@ -1148,6 +1188,27 @@ body.signed-out #right-panel {
 .tv-frame {
   position: relative;
   overflow: hidden;
+  view-transition-name: turntable-deck;   /* grows and shrinks between Home and the Turntable panel */
+}
+
+/* Changing panels: only the turntable moves (from its place on one panel to its place on the
+   other, over --deck-move-seconds); the rest of the page changes at once. With reduced motion
+   asked for, nothing moves. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-group(turntable-deck) {
+  animation-duration: var(--deck-move-seconds);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
 }
 
 /* While a record is carried on or off, it may leave the deck (the panel clips it instead). */

@@ -244,6 +244,8 @@ class VinylApp {
         turntable: doc.getElementById('turntable-panel'),
       },
       onShow: (name) => this.panelShown(name),
+      // Changing panels animates the turntable between its places, where the browser can.
+      transition: (change) => (doc.startViewTransition ? doc.startViewTransition(change) : change()),
     });
     this.searchBox = new SearchBox({
       input: doc.querySelector('.search-field'),
@@ -272,6 +274,13 @@ class VinylApp {
       },
     });
     this.buildTurntableView();
+    this.deckMover = new DeckMover({
+      deck: doc.getElementById('turntable'),
+      homeSpot: doc.getElementById('shelf-deck'),
+      turntablePanel: doc.getElementById('turntable-panel'),
+      onSpotPicked: () => this.panels.show('turntable'),
+    });
+    this.deckMover.show('home');   // the page opens on Home
   }
 
   /** The Turntable panel: the deck, with the album's record and its printed label. */
@@ -453,6 +462,7 @@ class VinylApp {
    * @param {string} name
    */
   panelShown(name) {
+    this.deckMover.show(name);
     if (name === 'albums' && !this.browse.hasResults()) {
       this.searchBox.focus();
     }

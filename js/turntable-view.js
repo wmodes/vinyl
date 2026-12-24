@@ -132,6 +132,8 @@ class TurntableView {
 
     const whenLoaded = (img, fn) => (img.complete && img.naturalWidth ? fn() : img.addEventListener('load', fn, { once: true }));
     whenLoaded(this.deck, () => {
+      // The deck's shape, for a page that sizes a place for it (the home page's small turntable).
+      this.container.style.setProperty('--deck-aspect-ratio', `${this.deck.naturalWidth} / ${this.deck.naturalHeight}`);
       this.fit();
       this.drawRim();
     });
