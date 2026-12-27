@@ -116,8 +116,14 @@ class TurntableView {
     this.disc = make('div', 'tv-disc', this.stage);
     this.record = make('div', 'tv-record', this.disc);
     const recordImage = picture(A.recordImage, 'tv-record-image', this.record);
-    this.labelImage = make('img', 'tv-label-image', this.record);   // the album's label, once there is one
-    this.labelImage.alt = '';
+    // Every blank label, loaded now and hidden, so a record comes into sight with its own label on:
+    // a picture given a new address goes on showing the old one until the new one has loaded.
+    this.labelImages = this.labelStock.labels.map((label) => {
+      const image = picture(label.image, 'tv-label-image', this.record);
+      image.decoding = 'sync';   // drawn in the same frame it is shown
+      image.hidden = true;
+      return image;
+    });
     this.labelSvg = this.record.appendChild(doc.createElementNS('http://www.w3.org/2000/svg', 'svg'));
     this.labelSvg.setAttribute('class', 'tv-label-print');
     this.reflection = picture(A.reflectionImage, 'tv-reflection', this.disc);
@@ -171,9 +177,9 @@ class TurntableView {
     this.labelSvg.setAttribute('height', size);
     this.labelSvg.setAttribute('viewBox', `${-half} ${-half} ${size} ${size}`);   // spindle at 0, 0
     const diameter = this.art.labelDiameterPx;
-    Object.assign(this.labelImage.style, {
+    this.labelImages.forEach((image) => Object.assign(image.style, {
       width: `${diameter}px`, height: `${diameter}px`, left: `${half - diameter / 2}px`, top: `${half - diameter / 2}px`,
-    });
+    }));
     this.grooveCanvas.width = size;
     this.grooveCanvas.height = size;
     GrooveTexture.draw(this.grooveCanvas.getContext('2d'), { ...this.grooves, centerPx: half });
@@ -368,9 +374,7 @@ class TurntableView {
    */
   useCopy(copy) {
     const label = this.labelStock.forCopy(copy);
-    if (this.labelImage.getAttribute('src') !== label.image) {
-      this.labelImage.src = label.image;
-    }
+    this.labelImages.forEach((image, i) => { image.hidden = this.labelStock.labels[i] !== label; });
     this.copyOn = copy;
     this.copyToPrint = copy;
     this.labelToPrint = label;

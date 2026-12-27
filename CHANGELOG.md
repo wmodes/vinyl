@@ -4,6 +4,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- A record coming in no longer wears the last record's label for a moment: the label pictures are
+  loaded with the page, not when each is first needed.
+
 ## [v1.7.0] - 2026-12-27
 
 ### Added
