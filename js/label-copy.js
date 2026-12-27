@@ -2,7 +2,7 @@
  * LabelCopy: what is printed on a record's label, as one frozen value.
  *
  * The album's title, artist, record company and year, and its songs with their lengths. It
- * also holds the label's derived lines (side A's songs, a catalog number, the copyright line),
+ * also holds the label's derived lines (a catalog number, the copyright line),
  * so every part that prints or reads the label agrees on them. Made from Spotify's full album
  * (GET /albums/{id}); the Album the listener chose fills in what Spotify leaves out.
  *
@@ -62,22 +62,6 @@ class LabelCopy {
       company: text(reply.label, ''),
       year: text(typeof reply.release_date === 'string' ? reply.release_date.slice(0, 4) : '', album.year),
       songs,
-    });
-  }
-
-  /**
-   * Side A: the songs whose middle falls in the first half of the album's running time, as a
-   * record is cut into two sides of about equal length.
-   *
-   * @returns {{name: string, seconds: number}[]}
-   */
-  sideA() {
-    const total = this.songs.reduce((sum, s) => sum + s.seconds, 0);
-    let start = 0;
-    return this.songs.filter((s) => {
-      const middle = start + s.seconds / 2;
-      start += s.seconds;
-      return middle < total / 2;
     });
   }
 

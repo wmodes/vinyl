@@ -39,6 +39,7 @@
 <div id="turntable"></div>
 
 <script src="../js/value-check.js"></script>
+<script src="../js/side-mark.js"></script>
 <script src="../js/config.js"></script>
 <script src="../js/album.js"></script>
 <script src="../js/playback-settings.js"></script>
@@ -50,6 +51,7 @@
 <script src="../js/turntable.js"></script>
 <script src="../js/label-copy.js"></script>
 <script src="../js/label-stock.js"></script>
+<script src="../js/side-divider.js"></script>
 <script src="../js/platter-motor.js"></script>
 <script src="../js/platter-rim.js"></script>
 <script src="../js/tone-arm.js"></script>
@@ -181,6 +183,7 @@
         catalogAtPx: c.labelCatalogAtPx, catalogSizePx: c.labelCatalogSizePx,
         copyrightZonePx: c.labelCopyrightZonePx, copyrightSizesPx: c.labelCopyrightSizesPx,
       },
+      divider: new SideDivider({ longestAverageMinutes: c.longestAverageSideMinutes }),
     }),
     turntable,
     device: player,

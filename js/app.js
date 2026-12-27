@@ -386,6 +386,7 @@ class VinylApp {
           copyrightZonePx: c.labelCopyrightZonePx,
           copyrightSizesPx: c.labelCopyrightSizesPx,
         },
+        divider: new SideDivider({ longestAverageMinutes: c.longestAverageSideMinutes }),
       }),
       turntable: this.turntable,
       device: this.device,

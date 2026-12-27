@@ -2,8 +2,8 @@
  * Vinyl settings.
  *
  * Every value that changes what the app does lives here, so it can be changed without touching
- * the code. Loaded by index.html and app.html after js/value-check.js and before any other
- * script of ours. Each setting is checked once, by VinylSettingsChecker below: a missing or bad
+ * the code. Loaded by index.html and app.html after js/value-check.js and js/side-mark.js, and
+ * before any other script of ours. Each setting is checked once, by VinylSettingsChecker below: a missing or bad
  * value falls back to its default and logs a warning naming the setting.
  */
 const VINYL_SETTINGS = {
@@ -313,8 +313,8 @@ const VINYL_SETTINGS = {
 
   //
   // The record's printed label, as most pressings print it. Each label picture has a band across
-  // its middle (side, speed, stereo) and room above and below it: the record company large above,
-  // with a made-up catalog number; title, artist and side A's songs crammed small below, with the
+  // its middle (speed, stereo, and the side, which is printed on) and room above and below it: the record company large above,
+  // with a made-up catalog number; title, artist and the side's songs crammed small below, with the
   // copyright line under them. Positions are in record pixels from the spindle ([x, y], y
   // downward; zones are [top, bottom]).
   //
@@ -323,16 +323,69 @@ const VINYL_SETTINGS = {
   // its inks, as colors such as #5d5242: topInk for what is printed above the middle band,
   // bottomInk for what is printed below it. An album always gets the same label, picked by its
   // artist and title. Add or take away labels freely; at least one.
+  // Each also has its own way of saying which side is up. sideNumbering is how it writes side one:
+  // '1', 'A', 'I' or 'One'. sideMark is what it prints, a list of pieces (none for no mark):
+  //   text    The words, with {side} where the side goes.
+  //   atPx    Where the text's baseline sits, [x, y] from the spindle: its middle, or its left end
+  //           with align: 'left', so that longer sides (II, III) grow to the right.
+  //   sizePx, weight (100 thin to 900 black), font (a CSS font list), ink; italic: true to slant it.
   turntableLabels: [
-    { image: 'img/turntable/label-1.png', topInk: '#fae5c1', bottomInk: '#5f4e37' },
-    { image: 'img/turntable/label-2.png', topInk: '#4d0d04', bottomInk: '#4d0d04' },
-    { image: 'img/turntable/label-3.png', topInk: '#b8a091', bottomInk: '#b8a091' },
-    { image: 'img/turntable/label-4.png', topInk: '#969ea1', bottomInk: '#969ea1' },
-    { image: 'img/turntable/label-5.png', topInk: '#d9c5c7', bottomInk: '#d9c5c7' },
-    { image: 'img/turntable/label-6.png', topInk: '#65330e', bottomInk: '#65330e' },
-    { image: 'img/turntable/label-7.png', topInk: '#252c2d', bottomInk: '#252c2d' },
-    { image: 'img/turntable/label-8.png', topInk: '#b9b0a9', bottomInk: '#b9b0a9' },
+    {
+      image: 'img/turntable/label-1.png', topInk: '#fae5c1', bottomInk: '#5f4e37', sideNumbering: 'A',
+      sideMark: [
+        { text: '{side}', atPx: [115, -12], sizePx: 52, weight: 500, font: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif', ink: '#efddbe', italic: true },
+      ],
+    },
+    {
+      image: 'img/turntable/label-2.png', topInk: '#4d0d04', bottomInk: '#4d0d04', sideNumbering: '1',
+      sideMark: [
+        { text: 'Side', atPx: [-157, 3.3], sizePx: 27, weight: 300, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#380000', align: 'left' },
+        { text: '{side}', atPx: [-105, 3.3], sizePx: 48, weight: 700, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#380000', align: 'left' },
+      ],
+    },
+    {
+      image: 'img/turntable/label-3.png', topInk: '#b8a091', bottomInk: '#b8a091', sideNumbering: 'One',
+      sideMark: [
+        { text: 'Side {side}', atPx: [0, 35], sizePx: 8.5, weight: 500, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#b8a091' },
+      ],
+    },
+    {
+      image: 'img/turntable/label-4.png', topInk: '#969ea1', bottomInk: '#969ea1', sideNumbering: '1',
+      sideMark: [
+        { text: '{side}', atPx: [126, 17.8], sizePx: 37, weight: 700, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#979f9e' },
+      ],
+    },
+    {
+      image: 'img/turntable/label-5.png', topInk: '#d9c5c7', bottomInk: '#d9c5c7', sideNumbering: '1',
+      sideMark: [
+        { text: '{side}', atPx: [-107, 18.4], sizePx: 14, weight: 500, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#b17b80' },
+      ],
+    },
+    {
+      image: 'img/turntable/label-6.png', topInk: '#65330e', bottomInk: '#65330e', sideNumbering: 'I',
+      sideMark: [
+        { text: 'Side\u2002{side}', atPx: [-114.5, -6], sizePx: 13.3, weight: 500, font: 'Futura, "Century Gothic", sans-serif', ink: '#5d2a00', align: 'left' },
+      ],
+    },
+    {
+      image: 'img/turntable/label-7.png', topInk: '#252c2d', bottomInk: '#252c2d', sideNumbering: '1',
+      sideMark: [
+        { text: 'Side', atPx: [50, 2.4], sizePx: 10.7, weight: 400, font: '"Times New Roman", Times, serif', ink: '#181718' },
+        { text: '{side}', atPx: [50, 20.5], sizePx: 20, weight: 700, font: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif', ink: '#181718' },
+      ],
+    },
+    {
+      image: 'img/turntable/label-8.png', topInk: '#b9b0a9', bottomInk: '#b9b0a9', sideNumbering: 'I',
+      sideMark: [
+        { text: 'SIDE\u2002{side}', atPx: [-163, 46], sizePx: 13.8, weight: 500, font: '"Gill Sans", "Gill Sans MT", sans-serif', ink: '#8f8380', align: 'left' },
+      ],
+    },
   ],
+  // Which songs are on which side is worked out from their lengths: as few records as will hold
+  // the album, with its sides as even as the songs allow. This is how long the average side may
+  // be, in minutes, before the album takes another record. Lower, and long albums become doubles
+  // sooner; higher, and they stay on one record. Real doubles are divided right at 27. From 5 to 60.
+  longestAverageSideMinutes: 27,
   // How wide the label is drawn on the record, centered on the spindle. From 10 to 1103.
   labelDiameterPx: 371,
   // The lettering's typeface, as a CSS font list.
@@ -545,15 +598,58 @@ class VinylSettingsChecker {
     strobeFrozenDots: 2,
     strobeStreakDots: 3,
     turntableLabels: [
-      { image: 'img/turntable/label-1.png', topInk: '#fae5c1', bottomInk: '#5f4e37' },
-      { image: 'img/turntable/label-2.png', topInk: '#4d0d04', bottomInk: '#4d0d04' },
-      { image: 'img/turntable/label-3.png', topInk: '#b8a091', bottomInk: '#b8a091' },
-      { image: 'img/turntable/label-4.png', topInk: '#969ea1', bottomInk: '#969ea1' },
-      { image: 'img/turntable/label-5.png', topInk: '#d9c5c7', bottomInk: '#d9c5c7' },
-      { image: 'img/turntable/label-6.png', topInk: '#65330e', bottomInk: '#65330e' },
-      { image: 'img/turntable/label-7.png', topInk: '#252c2d', bottomInk: '#252c2d' },
-      { image: 'img/turntable/label-8.png', topInk: '#b9b0a9', bottomInk: '#b9b0a9' },
+      {
+        image: 'img/turntable/label-1.png', topInk: '#fae5c1', bottomInk: '#5f4e37', sideNumbering: 'A',
+        sideMark: [
+          { text: '{side}', atPx: [115, -12], sizePx: 52, weight: 500, font: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif', ink: '#efddbe', italic: true },
+        ],
+      },
+      {
+        image: 'img/turntable/label-2.png', topInk: '#4d0d04', bottomInk: '#4d0d04', sideNumbering: '1',
+        sideMark: [
+          { text: 'Side', atPx: [-157, 3.3], sizePx: 27, weight: 300, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#380000', align: 'left' },
+          { text: '{side}', atPx: [-105, 3.3], sizePx: 48, weight: 700, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#380000', align: 'left' },
+        ],
+      },
+      {
+        image: 'img/turntable/label-3.png', topInk: '#b8a091', bottomInk: '#b8a091', sideNumbering: 'One',
+        sideMark: [
+          { text: 'Side {side}', atPx: [0, 35], sizePx: 8.5, weight: 500, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#b8a091' },
+        ],
+      },
+      {
+        image: 'img/turntable/label-4.png', topInk: '#969ea1', bottomInk: '#969ea1', sideNumbering: '1',
+        sideMark: [
+          { text: '{side}', atPx: [126, 17.8], sizePx: 37, weight: 700, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#979f9e' },
+        ],
+      },
+      {
+        image: 'img/turntable/label-5.png', topInk: '#d9c5c7', bottomInk: '#d9c5c7', sideNumbering: '1',
+        sideMark: [
+          { text: '{side}', atPx: [-107, 18.4], sizePx: 14, weight: 500, font: '"Helvetica Neue", Helvetica, Arial, sans-serif', ink: '#b17b80' },
+        ],
+      },
+      {
+        image: 'img/turntable/label-6.png', topInk: '#65330e', bottomInk: '#65330e', sideNumbering: 'I',
+        sideMark: [
+          { text: 'Side\u2002{side}', atPx: [-114.5, -6], sizePx: 13.3, weight: 500, font: 'Futura, "Century Gothic", sans-serif', ink: '#5d2a00', align: 'left' },
+        ],
+      },
+      {
+        image: 'img/turntable/label-7.png', topInk: '#252c2d', bottomInk: '#252c2d', sideNumbering: '1',
+        sideMark: [
+          { text: 'Side', atPx: [50, 2.4], sizePx: 10.7, weight: 400, font: '"Times New Roman", Times, serif', ink: '#181718' },
+          { text: '{side}', atPx: [50, 20.5], sizePx: 20, weight: 700, font: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif', ink: '#181718' },
+        ],
+      },
+      {
+        image: 'img/turntable/label-8.png', topInk: '#b9b0a9', bottomInk: '#b9b0a9', sideNumbering: 'I',
+        sideMark: [
+          { text: 'SIDE\u2002{side}', atPx: [-163, 46], sizePx: 13.8, weight: 500, font: '"Gill Sans", "Gill Sans MT", sans-serif', ink: '#8f8380', align: 'left' },
+        ],
+      },
     ],
+    longestAverageSideMinutes: 27,
     labelDiameterPx: 371,
     labelFont: '"Avenir Next Condensed", "Helvetica Neue", "Arial Narrow", sans-serif',
     labelPrintRadiusPx: 138,
@@ -725,6 +821,7 @@ class VinylSettingsChecker {
       strobeFrozenDots: whole('strobeFrozenDots', 0, 100),
       strobeStreakDots: whole('strobeStreakDots', 1, 100),
       turntableLabels: VinylSettingsChecker.checkTurntableLabels(raw.turntableLabels),
+      longestAverageSideMinutes: num('longestAverageSideMinutes', 5, 60),
       labelDiameterPx: num('labelDiameterPx', 10, 1103),
       labelFont: text('labelFont'),
       labelPrintRadiusPx: num('labelPrintRadiusPx', 10, 552),
@@ -765,7 +862,7 @@ class VinylSettingsChecker {
   }
 
   /**
-   * Check the blank labels: a list of {image, topInk, bottomInk}; bad entries are left out, with
+   * Check the blank labels: a list of {image, topInk, bottomInk, sideNumbering, sideMark}; bad entries are left out, with
    * a warning; none left means the default labels.
    *
    * @param {*} labels
@@ -781,7 +878,14 @@ class VinylSettingsChecker {
         topInk: ValueCheck.hexColor(entry.topInk, { name: `${name}.topInk`, fallback: null }),
         bottomInk: ValueCheck.hexColor(entry.bottomInk, { name: `${name}.bottomInk`, fallback: null }),
       };
-      return Object.values(checked).includes(null) ? null : Object.freeze(checked);
+      let mark = null;
+      try {
+        mark = new SideMark({ numbering: entry.sideNumbering, pieces: entry.sideMark, name });
+      } catch (err) {
+        ValueCheck.reject(err.message, null, false);
+      }
+      return mark === null || Object.values(checked).includes(null) ? null
+        : Object.freeze({ ...checked, sideNumbering: mark.numbering, sideMark: mark.pieces });
     }).filter(Boolean);
     if (good.length === 0) {
       ValueCheck.reject('Vinyl setting turntableLabels has no usable labels', null, false);

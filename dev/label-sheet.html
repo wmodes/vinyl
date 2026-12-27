@@ -6,7 +6,7 @@
 <!--
   Label sheet: one album printed on every blank label, side by side, to check the inks and the
   layout. Uses the app's own settings and classes (js/config.js, LabelCopy, LabelStock,
-  LabelPrinter), so a change to them shows here on reload. Pick the album to print from the menu.
+  LabelPrinter), so a change to them shows here on reload. Pick the album and the side to print from the menus.
   Open http://127.0.0.1:8000/dev/label-sheet.html with the repo served from its root.
 -->
 <style>
@@ -21,15 +21,18 @@
 <body>
 <p>
   Album: <select id="album"></select>
+  &nbsp; Side <select id="side"><option>1</option><option>2</option><option>3</option><option>4</option></select>
   &nbsp; Shown at <select id="zoom"><option>1</option><option selected>1.5</option><option>2</option></select>×
   the app's record pixels.
 </p>
 <div class="sheet" id="sheet"></div>
 
 <script src="../js/value-check.js"></script>
+<script src="../js/side-mark.js"></script>
 <script src="../js/config.js"></script>
 <script src="../js/label-copy.js"></script>
 <script src="../js/label-stock.js"></script>
+<script src="../js/side-divider.js"></script>
 <script src="../js/label-printer.js"></script>
 <script>
   const C = VINYL_CONFIG;
@@ -70,10 +73,16 @@
       catalogAtPx: C.labelCatalogAtPx, catalogSizePx: C.labelCatalogSizePx,
       copyrightZonePx: C.labelCopyrightZonePx, copyrightSizesPx: C.labelCopyrightSizesPx,
     },
+    divider: new SideDivider({ longestAverageMinutes: C.longestAverageSideMinutes }),
   });
 
   const albumMenu = document.getElementById('album');
   const zoomMenu = document.getElementById('zoom');
+  const sideMenu = document.getElementById('side');
+  // The page's address can choose the side and the zoom: label-sheet.html?side=2&zoom=1
+  const asked = new URLSearchParams(location.search);
+  sideMenu.value = asked.get('side') || '1';
+  zoomMenu.value = asked.get('zoom') || zoomMenu.value;
   albumMenu.innerHTML = Object.keys(ALBUMS).map((name) => `<option>${name}</option>`).join('');
 
   // One cell per label: the middle of the record, the label at its size on the spindle, and the
@@ -81,6 +90,7 @@
   function draw() {
     const copy = ALBUMS[albumMenu.value];
     const zoom = Number(zoomMenu.value);
+    const side = Number(sideMenu.value);
     const sheet = document.getElementById('sheet');
     sheet.replaceChildren();
     const d = C.labelDiameterPx;
@@ -106,7 +116,7 @@
       svg.setAttribute('height', SHOWN_PX);
       svg.setAttribute('viewBox', `${-SHOWN_PX / 2} ${-SHOWN_PX / 2} ${SHOWN_PX} ${SHOWN_PX}`);
       svg.style.left = svg.style.top = '0';
-      printer.print(svg, copy, label);
+      printer.print(svg, copy, label, side);
       const name = figure.appendChild(document.createElement('figcaption'));
       name.className = 'name';
       const picked = stock.forCopy(copy) === label ? ' · this album\'s label' : '';
@@ -115,6 +125,7 @@
   }
   albumMenu.onchange = draw;
   zoomMenu.onchange = draw;
+  sideMenu.onchange = draw;
   document.fonts.ready.then(draw);
 </script>
 </body>

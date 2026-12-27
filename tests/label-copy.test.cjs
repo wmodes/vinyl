@@ -64,17 +64,6 @@ test('a bad copy is never made', () => {
   assert.throws(() => new LabelCopy({ id: 'a', title: 'x', songs: 'none' }), TypeError);
 });
 
-test('side A: the songs whose middle is in the first half of the running time', () => {
-  // 0-100, 100-200, 200-300, 300-400: middles 50, 150 are before 200; 250 is not.
-  const copy = new LabelCopy({ id: 'a', title: 'x', songs: [100, 100, 100, 100].map((s, i) => ({ name: `s${i}`, seconds: s })) });
-  assert.deepEqual(copy.sideA().map((s) => s.name), ['s0', 's1']);
-  // A long song straddling the half goes to side A only if its middle comes first: here its
-  // middle is at 60 of 120, not before the half, so it opens side B.
-  const straddle = new LabelCopy({ id: 'a', title: 'x', songs: [{ name: 'short', seconds: 10 }, { name: 'long', seconds: 100 }, { name: 'end', seconds: 10 }] });
-  assert.deepEqual(straddle.sideA().map((s) => s.name), ['short']);
-  assert.deepEqual(new LabelCopy({ id: 'a', title: 'x' }).sideA(), []);
-});
-
 test('the catalog number: company initials and four digits that stay the same for an album', () => {
   const copy = LabelCopy.fromSpotify(SPOTIFY, ALBUM);
   assert.equal(copy.catalogNumber(), 'RR 1389');   // Joni Mitchell, Blue

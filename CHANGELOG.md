@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Record labels can say any side, not just the first: each blank label prints its own side mark, in
+  its own spot, lettering and way of counting (1, A, I or One). The side marks are gone from the
+  pictures. Settings: `sideNumbering` and `sideMark` in each of `turntableLabels`. Labels still
+  show side one: records aren't turned over yet.
+- The label sheet (`dev/label-sheet.html`) has a Side menu.
+
+### Changed
+- An album too long for one record is divided into the sides of two or more, so its label lists
+  only the songs on that side, not half the album. Setting: `longestAverageSideMinutes`.
+
 ## [v1.6.0] - 2026-12-27
 
 ### Added

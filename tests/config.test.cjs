@@ -5,10 +5,16 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 globalThis.ValueCheck = require('../js/value-check.js');
+globalThis.SideMark = require('../js/side-mark.js');
 const { VINYL_SETTINGS, VinylSettingsChecker } = require('../js/config.js');
 
 const D = VinylSettingsChecker.DEFAULTS;
 const SIMPLE_KEYS = Object.keys(D).filter((k) => !['greetings', 'sounds', 'messages'].includes(k));
+
+/** The labels as checked: each piece of a side mark has its italic and align, set or not. */
+const filledIn = (labels) => labels.map((label) => ({
+  ...label, sideMark: label.sideMark.map((piece) => ({ italic: false, align: 'middle', ...piece })),
+}));
 
 test('the shipped settings have every setting and check without a warning', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
@@ -17,7 +23,7 @@ test('the shipped settings have every setting and check without a warning', (t) 
   assert.deepEqual(Object.keys(checked).sort(), Object.keys(D).sort());
   assert.equal(warn.mock.callCount(), 0);
   for (const key of SIMPLE_KEYS) {
-    assert.deepEqual(checked[key], VINYL_SETTINGS[key], key);
+    assert.deepEqual(checked[key], key === 'turntableLabels' ? filledIn(VINYL_SETTINGS[key]) : VINYL_SETTINGS[key], key);
   }
   assert.ok(Object.isFrozen(checked));
 });
@@ -124,15 +130,21 @@ test('the record sounds keep their cues, and one missing a cue is dropped with a
 
 test('bad labels are dropped, each with a warning naming it; none left means the defaults', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
-  const good = { image: 'img/x.png', topInk: '#ffffff', bottomInk: '#000000' };
+  const piece = {
+    text: 'Side {side}', atPx: [1, 2], sizePx: 9, weight: 500, font: 'Futura', ink: '#5d2a00', italic: false, align: 'left',
+  };
+  const good = {
+    image: 'img/x.png', topInk: '#ffffff', bottomInk: '#000000', sideNumbering: 'I', sideMark: [piece],
+  };
   const some = VinylSettingsChecker.check({
     ...VINYL_SETTINGS,
-    turntableLabels: [good, { ...good, image: '' }, { ...good, topInk: 'red' }, { ...good, bottomInk: '#fff' }, null],
+    turntableLabels: [good, { ...good, image: '' }, { ...good, topInk: 'red' }, { ...good, bottomInk: '#fff' }, null,
+      { ...good, sideNumbering: 'x' }, { ...good, sideMark: [{ ...piece, ink: 'red' }] }],
   });
   assert.deepEqual(some.turntableLabels, [good]);
   assert.ok(Object.isFrozen(some.turntableLabels) && Object.isFrozen(some.turntableLabels[0]));
   const named = warn.mock.calls.map((c) => c.arguments[0]).join(' | ');
-  for (const where of ['[1].image', '[2].topInk', '[3].bottomInk', '[4].image']) {
+  for (const where of ['[1].image', '[2].topInk', '[3].bottomInk', '[4].image', '[5] sideNumbering', '[6] sideMark[0].ink']) {
     assert.ok(named.includes(`turntableLabels${where}`), where);
   }
   const none = VinylSettingsChecker.check({ ...VINYL_SETTINGS, turntableLabels: [] });

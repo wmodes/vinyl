@@ -64,7 +64,8 @@ for the album and put back after.
   album plays (its place from `AlbumTimeline`; its times, shared with `Turntable` so the needle
   sounds land with it, from `ArmTiming`), `RecordHand` takes records off the platter and puts
   them on, `LabelStock` picks the album's blank label, and `LabelPrinter` prints the album's
-  `LabelCopy` on it.
+  `LabelCopy` on it, with the songs of the side that is up (`SideDivider`) and the label's own way
+  of saying which side that is (`SideMark`).
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
   were made from, and unused ones. `img/`: the artwork the app uses: the interface icons and logo
   in `img/ui/` (their drawings are inline in `app.html`), the turntable's pictures in
@@ -93,7 +94,7 @@ in `js/config.js` set to `http://127.0.0.1:8787/picks`.
 Testbenches in `dev/`, built on the app's own settings and classes (served the same way):
 
 - `dev/label-sheet.html`: one album printed on every blank label side by side, to check the
-  labels' inks and the label layout settings. Choose the album and the zoom from the menus.
+  labels' inks and the label layout settings. Choose the album, the side and the zoom from the menus.
 - `dev/turntable-bench.html`: the app's own turntable and Turntable view with a pretend Spotify
   player and a short album, and the real sounds: play the next album or the same one again,
   pause, resume, skip to the next track, or skip to the end, to watch and hear records change,

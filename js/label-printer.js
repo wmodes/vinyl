@@ -3,9 +3,9 @@
  *
  * Above the label's middle band, in its top ink: the record company large, on one line or two,
  * at the largest size that fits, and the made-up catalog number. Below the band, in its bottom
- * ink: title, artist and side A's songs crammed small, all shrinking together until they fit,
+ * ink: title, artist and the side's songs crammed small, all shrinking together until they fit,
  * songs going to two columns when one won't do, and lines squeezed narrower as a last resort;
- * then the copyright line, straight. Nothing is printed beyond the print radius, so the text
+ * then the copyright line, straight. Last, the label's own side mark. Nothing is printed beyond the print radius, so the text
  * keeps clear of any fine print round the label's rim.
  *
  * It prints into an SVG element whose coordinates are record pixels from the spindle (the view
@@ -27,9 +27,11 @@ class LabelPrinter {
    *   capHeightEm, companyZonePx, companySizesPx, detailsZonePx, titleSizePx, artistSizePx,
    *   songSizePx, smallestPercent, columnGapPx, catalogAtPx, catalogSizePx, copyrightZonePx,
    *   copyrightSizesPx (see js/config.js).
+   * @param {SideDivider} options.divider Says which songs are on which side.
    */
-  constructor({ layout }) {
+  constructor({ layout, divider }) {
     this.layout = layout;
+    this.divider = divider;
   }
 
   /**
@@ -37,9 +39,11 @@ class LabelPrinter {
    *
    * @param {SVGSVGElement} svg
    * @param {LabelCopy} copy
-   * @param {{topInk: string, bottomInk: string}} label The label it is printed on (LabelStock).
+   * @param {{topInk: string, bottomInk: string, sideMark: SideMark}} label The label it is
+   *   printed on (LabelStock).
+   * @param {number} [side=1] Which side of the record is up.
    */
-  print(svg, copy, label) {
+  print(svg, copy, label, side = 1) {
     const L = this.layout;
     svg.replaceChildren();
     const make = (tag) => svg.appendChild(svg.ownerDocument.createElementNS(LabelPrinter.SVG_NS, tag));
@@ -56,9 +60,30 @@ class LabelPrinter {
     catalog.setAttribute('y', L.catalogAtPx[1]);
     catalog.setAttribute('font-size', L.catalogSizePx);
     catalog.textContent = copy.catalogNumber();
-    this.printDetails(ink(make('text'), label.bottomInk, 500), copy);
+    this.printDetails(ink(make('text'), label.bottomInk, 500), copy, side);
     this.printLine(ink(make('text'), label.bottomInk, 500), copy.copyright().toUpperCase(),
       L.copyrightZonePx, L.copyrightSizesPx);
+    for (const piece of label.sideMark.printed(side)) {
+      this.printPiece(make('text'), piece);
+    }
+  }
+
+  /**
+   * One piece of the side mark, just where and how the label says.
+   *
+   * @param {SVGTextElement} el
+   * @param {object} piece From SideMark.printed.
+   */
+  printPiece(el, piece) {
+    el.setAttribute('x', piece.atPx[0]);
+    el.setAttribute('y', piece.atPx[1]);
+    el.setAttribute('font-size', piece.sizePx);
+    el.setAttribute('font-weight', piece.weight);
+    el.setAttribute('font-family', piece.font);
+    el.setAttribute('font-style', piece.italic ? 'italic' : 'normal');
+    el.setAttribute('text-anchor', piece.align === 'left' ? 'start' : 'middle');
+    el.setAttribute('fill', piece.ink);
+    el.textContent = piece.text;
   }
 
   /**
@@ -108,14 +133,15 @@ class LabelPrinter {
   }
 
   /**
-   * The fine print below the band: title, artist, then side A's songs.
+   * The fine print below the band: title, artist, then the side's songs.
    *
    * @param {SVGTextElement} el
    * @param {LabelCopy} copy
+   * @param {number} side
    */
-  printDetails(el, copy) {
+  printDetails(el, copy, side) {
     const L = this.layout;
-    const songs = copy.sideA().map((s, i) => `${i + 1}. ${s.name} (${LabelPrinter.clockTime(s.seconds)})`);
+    const songs = (this.divider.divide(copy.songs)[side - 1] || []).map((s, i) => `${i + 1}. ${s.name} (${LabelPrinter.clockTime(s.seconds)})`);
     const build = (scale, columns) => {
       const rows = [];
       if (copy.title) {

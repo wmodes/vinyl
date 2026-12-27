@@ -5,13 +5,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 globalThis.ValueCheck = require('../js/value-check.js');
+globalThis.SideMark = require('../js/side-mark.js');
 const LabelCopy = require('../js/label-copy.js');
 const LabelStock = require('../js/label-stock.js');
 
+const PIECE = { text: 'SIDE {side}', atPx: [1, 2], sizePx: 12, weight: 500, font: 'Futura', ink: '#8f8380' };
 const LABELS = [
-  { image: 'a.png', topInk: '#ffffff', bottomInk: '#000000' },
-  { image: 'b.png', topInk: '#111111', bottomInk: '#111111' },
-  { image: 'c.png', topInk: '#222222', bottomInk: '#222222' },
+  { image: 'a.png', topInk: '#ffffff', bottomInk: '#000000', sideNumbering: '1', sideMark: [] },
+  { image: 'b.png', topInk: '#111111', bottomInk: '#111111', sideNumbering: 'A', sideMark: [PIECE] },
+  { image: 'c.png', topInk: '#222222', bottomInk: '#222222', sideNumbering: 'I', sideMark: [] },
 ];
 const copyOf = (artist, title) => new LabelCopy({ id: 'x', artist, title });
 
@@ -19,7 +21,7 @@ test('an album gets the label its hash picks, the same every time and for every 
   const stock = new LabelStock({ labels: LABELS });
   const blue = copyOf('Joni Mitchell', 'Blue');
   const picked = stock.forCopy(blue);
-  assert.deepEqual(picked, LABELS[blue.albumHash() % 3]);
+  assert.equal(picked.image, LABELS[blue.albumHash() % 3].image);
   assert.equal(stock.forCopy(new LabelCopy({ id: 'y', artist: 'joni mitchell', title: 'BLUE' })), picked);
 });
 
@@ -61,4 +63,12 @@ test('a bad copy gets the first label, with a warning; strict raises', (t) => {
   assert.equal(stock.forCopy({ albumHash: () => 1.5 }).image, 'a.png');
   assert.equal(warn.mock.callCount(), 3);
   assert.throws(() => new LabelStock({ labels: LABELS, strict: true }).forCopy({}), TypeError);
+});
+
+test('each label keeps its own side mark, counting its own way', () => {
+  const stock = new LabelStock({ labels: LABELS });
+  const marks = [0, 1, 2].map((hash) => stock.forCopy({ albumHash: () => hash }).sideMark);
+  assert.deepEqual(marks.map((mark) => mark.numbering), ['1', 'A', 'I']);
+  assert.deepEqual(marks[1].printed(2).map((piece) => piece.text), ['SIDE B']);
+  assert.throws(() => new LabelStock({ labels: [{ ...LABELS[0], sideMark: null }] }), /label 1 sideMark/);
 });
