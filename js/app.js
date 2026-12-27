@@ -168,7 +168,7 @@ class VinylApp {
     const guard = new AlbumEndGuard({
       leadMs: config.albumEndLeadMilliseconds,
       pause: () => this.device.pause(),
-      onEnd: (reason) => this.turntable.albumEnded(reason),
+      onEnd: (reason, trackUris) => this.turntable.albumEnded(reason, trackUris),
     });
     this.device.onStateChange((state) => guard.update(state));
     // The tone arm's times, shared by the turntable (which times the needle sounds by them) and
@@ -179,6 +179,8 @@ class VinylApp {
       swingSeconds: config.armSwingSeconds,
       hoverSeconds: config.armHoverSeconds,
     });
+    // Where an album's sides end, shared by the turntable (which plays them) and the label printer.
+    this.sideDivider = new SideDivider({ longestAverageMinutes: config.longestAverageSideMinutes });
     this.turntable = new Turntable({
       device: this.device,
       api: this.api,
@@ -186,6 +188,7 @@ class VinylApp {
       settingsKeeper,
       sounds: this.sounds,
       armTiming: this.armTiming,
+      divider: this.sideDivider,
       platterSpinUpSeconds: config.platterSpinUpSeconds,
       needleDropDelayMs: Math.round(config.needleDropDelaySeconds * 1000),
       settingsWaitMs: config.settingsConfirmSeconds * 1000,
@@ -344,6 +347,8 @@ class VinylApp {
         armLiftedGrowPercent: c.armLiftedGrowPercent,
         recordLiftedGrowPercent: c.recordLiftedGrowPercent,
         recordCarriedPastEdgePx: c.recordCarriedPastEdgePx,
+        recordTurnEyeDistancePx: c.recordTurnEyeDistancePx,
+        recordTurnAxisDeg: c.recordTurnAxisDeg,
         labelDiameterPx: c.labelDiameterPx,
       },
       shimmer: { squeezePx: c.reflectionSqueezePx, axisDeg: c.reflectionSqueezeAxisDeg, stepEveryDeg: c.reflectionStepEveryDeg },
@@ -386,7 +391,7 @@ class VinylApp {
           copyrightZonePx: c.labelCopyrightZonePx,
           copyrightSizesPx: c.labelCopyrightSizesPx,
         },
-        divider: new SideDivider({ longestAverageMinutes: c.longestAverageSideMinutes }),
+        divider: this.sideDivider,
       }),
       turntable: this.turntable,
       device: this.device,

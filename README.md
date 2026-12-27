@@ -35,8 +35,10 @@ only needs its `.../app.html` address added there. Spotify does not accept `loca
 
 The page itself is the Spotify player (Spotify's Web Playback SDK, which needs Spotify Premium).
 Choosing an album drops the needle; the music starts as the needle lands, with crackle under it;
-pause and resume stop and start it abruptly; skipping scratches the record. After the last track
-the needle rides the run-out groove and lifts. Your own Spotify shuffle and repeat are set aside
+pause and resume stop and start it abruptly; skipping scratches the record. At the end of a side
+the needle rides the run-out groove and lifts, and the record is turned over, or the album's next
+record put on, and plays on. Spotify doesn't say where the sides end, so that is worked out from
+the songs' lengths. After the last side the needle lifts and the arm goes home. Your own Spotify shuffle and repeat are set aside
 for the album and put back after.
 
 - `index.html`: forwards to `app.html`.
@@ -44,8 +46,9 @@ for the album and put back after.
   signed-out visitors sign in there (`SignInPanel`).
 - `js/config.js`: every setting (sign-in, player, sound files and their cue times, messages), each
   checked when loaded.
-- The record: `Turntable` (plays one album as a record), `AlbumEndGuard` (stops at the album's end,
-  before Spotify's Autoplay), `PlaybackSettingsKeeper` and `PlaybackSettings` (the listener's
+- The record: `Turntable` (plays one album as records, side by side), `SideDivider` (divides
+  its songs into sides), `AlbumSides` (which songs are on which side), `AlbumEndGuard` (stops at
+  each side's end, before Spotify plays on), `PlaybackSettingsKeeper` and `PlaybackSettings` (the listener's
   shuffle and repeat), `SoundEffects` (the needle, scratch and crackle sounds).
 - Spotify: `SpotifyAuthenticator` (sign-in and tokens), `SignInGuard` (asks signed-out visitors to
   sign in), `SpotifyApiClient` (Web API requests), `SpotifyPlaybackDevice` (the page as a player).
@@ -61,9 +64,9 @@ for the album and put back after.
 - The Turntable panel: `TurntableView` draws the deck from above, with the album's record on
   the platter; `PlatterMotor` turns the platter, `PlatterRim` streaks its strobe dots as it
   spins, `GrooveTexture` draws the grooves, `ToneArm` moves the arm across the record as the
-  album plays (its place from `AlbumTimeline`; its times, shared with `Turntable` so the needle
-  sounds land with it, from `ArmTiming`), `RecordHand` takes records off the platter and puts
-  them on, `LabelStock` picks the album's blank label, and `LabelPrinter` prints the album's
+  side plays (its place from `AlbumTimeline`; its times, shared with `Turntable` so the needle
+  sounds land with it, from `ArmTiming`), `RecordHand` takes records off the platter, puts
+  them on and turns them over, `LabelStock` picks the album's blank label, and `LabelPrinter` prints the album's
   `LabelCopy` on it, with the songs of the side that is up (`SideDivider`) and the label's own way
   of saying which side that is (`SideMark`).
 - `audio/`: the vinyl sound effects the app plays; `audio/sources/`: the original recordings they
@@ -96,8 +99,8 @@ Testbenches in `dev/`, built on the app's own settings and classes (served the s
 - `dev/label-sheet.html`: one album printed on every blank label side by side, to check the
   labels' inks and the label layout settings. Choose the album, the side and the zoom from the menus.
 - `dev/turntable-bench.html`: the app's own turntable and Turntable view with a pretend Spotify
-  player and a short album, and the real sounds: play the next album or the same one again,
-  pause, resume, skip to the next track, or skip to the end, to watch and hear records change,
+  player, short pretend albums of one to four records, and the real sounds: play one, pause,
+  resume, skip tracks, or skip to the end of the side, to watch and hear records flip and change,
   the tone arm and the needle. A line shows when each stage happened.
 
 ## Credits
@@ -118,6 +121,8 @@ the freesound id; the originals are in `audio/sources/`):
 - `record-unload-cover.wav` and `record-uncover-load.wav`: taking a record off the platter and
   sliding it into its sleeve, and out of its sleeve onto the platter; recorded by Wes Modes for
   Vinyl, at their recorded volume.
+- `record-flip.wav`: turning a record over: the lifting-off and setting-down clacks from Wes Modes's
+  recordings (`record-unload.wav` and `record-load.wav`), joined 1.6 s apart.
 - Not used: record scratch by luffy (3536), vinyl record on/off by InspectorJ (427933),
   `needle-click-inspectorj.wav`, a 28 ms click cut from the InspectorJ recording, and
   `scratch1.wav`, a third scratch from the same set, taken out as too loud and long.

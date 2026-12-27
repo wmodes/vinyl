@@ -1,6 +1,6 @@
 /**
  * SoundEffects: the turntable's sounds (needle drop, needle lift, scratch, crackle, and the
- * records being taken off and put on).
+ * records being taken off, put on and turned over).
  *
  * Each kind of sound is a list of variants from the settings; each play picks one at random.
  * A variant is the file plus its volume and any cue times the turntable times itself by (for
@@ -22,7 +22,7 @@
  */
 class SoundEffects {
   /** The kinds of sound, as named in the settings. */
-  static KINDS = Object.freeze(['needleDrop', 'needleLift', 'scratch', 'crackle', 'recordUnload', 'recordLoad']);
+  static KINDS = Object.freeze(['needleDrop', 'needleLift', 'scratch', 'crackle', 'recordUnload', 'recordLoad', 'recordFlip']);
 
   /**
    * @param {object} options

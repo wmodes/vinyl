@@ -17,7 +17,7 @@ function makeGuard(leadMs = 500) {
   const guard = new AlbumEndGuard({
     leadMs,
     pause: () => { record.pauses += 1; },
-    onEnd: (reason) => ends.push(reason),
+    onEnd: (reason, trackUris) => { ends.push(reason); record.endedOn = trackUris; },
     schedule: (fn, ms) => { const t = { fn, ms, cancelled: false }; timers.push(t); return t; },
     cancel: (t) => { t.cancelled = true; },
   });
@@ -201,4 +201,15 @@ test('isLastTrack: the album\'s last track only', () => {
   assert.equal(guard.isLastTrack(null), false);
   guard.stopWatching();
   assert.equal(guard.isLastTrack(state('c')), false);
+});
+
+test('an end says which track was playing, by all its URIs', () => {
+  const { guard, live, record } = makeGuard();
+  guard.watch(['a', 'c']);
+  guard.update(state('elsewhere', { linkedFrom: 'c' }));
+  live()[0].fn();
+  assert.deepEqual(record.endedOn, ['elsewhere', 'c']);
+  guard.watch(['a', 'c']);
+  guard.update(state('stray', { linkedFrom: 'd' }));
+  assert.deepEqual(record.endedOn, ['stray', 'd']);
 });

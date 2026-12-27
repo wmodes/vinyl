@@ -3,16 +3,17 @@
  *
  * Before any album the platter is empty. Records go on and come off as the turntable says
  * (onRecord), carried by a hand (RecordHand): raised, carried out past the panel's left edge,
- * and the next carried in and set down. A record is pressed with its album's own label
- * (LabelStock) and printed with its copy (LabelPrinter, from a LabelCopy read for the album while
+ * and the next carried in and set down; or raised, turned over like a coin, and set down with its
+ * other side up. A record is pressed with its album's own label
+ * (LabelStock) and printed with its copy for the side that is up (LabelPrinter, from a LabelCopy read for the album while
  * the record is on its way). The platter turns from the arm's cue until it goes home
  * (PlatterMotor), so it has stopped before a record comes off. The platter's rim turns with
  * it, its strobe dots streaking into rings as it comes up to speed (PlatterRim). The light's
  * reflection stays still while the record turns under it, shimmering a little, broken up by the
  * grooves (GrooveTexture). The tone arm (ToneArm) moves as the turntable says (onNeedle), which
  * times its sounds to the arm: cued over the first groove, lowered, lifted, sent home; and while
- * the album plays it crosses the record at the album's pace, from the player's reports
- * (Turntable.albumTime) counted on between them by the clock.
+ * the album plays it crosses the record once a side, at the side's pace, from the player's reports
+ * (Turntable.sideTime) counted on between them by the clock.
  *
  * The whole deck is drawn at the pictures' own size and scaled to fit the panel. While the
  * panel is hidden the platter keeps turning but nothing is drawn, and a label waits to be
@@ -27,8 +28,8 @@ class TurntableView {
    * @param {HTMLElement} options.container Where the deck goes; the deck fits inside it.
    * @param {object} options.art The pictures and where they sit: deckImage, recordImage,
    *   reflectionImage, armImage, recordAtPx, reflectionAtPx, armHingeAtPx, armHingeInImagePx,
-   *   startStopButtonPx, armLiftedGrowPercent, recordLiftedGrowPercent, recordCarriedPastEdgePx, labelDiameterPx
-   *   (see js/config.js).
+   *   startStopButtonPx, armLiftedGrowPercent, recordLiftedGrowPercent, recordCarriedPastEdgePx,
+   *   recordTurnEyeDistancePx, recordTurnAxisDeg, labelDiameterPx (see js/config.js).
    * @param {object} options.shimmer The reflection's shimmer: squeezePx, axisDeg, stepEveryDeg.
    * @param {object} options.grooves For GrooveTexture: radiiPx, spacingPx, darkestPercent, arcDeg.
    * @param {PlatterMotor} options.motor
@@ -66,10 +67,13 @@ class TurntableView {
     this.requestFrame = requestFrame;
     this.now = now;
     this.status = null;         // the turntable's status, as last shown
-    this.heard = null;          // the player's last report on the album: {elapsedSeconds, totalSeconds, at, running}
+    this.heard = null;          // the player's last report on the side: {elapsedSeconds, totalSeconds, at, running}
     this.albumId = null;        // the album whose record is on the platter (or on its way on)
+    this.side = 1;              // the side of the album that is up, whose label is printed
+    this.turningTo = null;      // the side a record being turned over will have up; null once it shows
     this.nextAlbumId = null;    // the album on the turntable, whose label is read ahead
     this.nextCopy = null;       // its label's copy, for when its record goes on
+    this.copyOn = null;         // the copy of the label on the record
     this.copyToPrint = null;    // a label's copy waiting for the panel to show
     this.labelToPrint = null;   // and the label it is printed on
     this.fontsLoaded = false;
@@ -268,21 +272,27 @@ class TurntableView {
 
   /**
    * Move a record as the turntable says: carry it off out of sight, or bring the album's record
-   * in, with its label, and set it down.
+   * in, with its label, and set it down, or turn the one that is on over.
    *
    * @param {string} move A Turntable.RECORD.
-   * @param {{album?: Album, seconds: number}} detail
+   * @param {{album?: Album, side?: number, seconds: number}} detail
    */
   moveRecord(move, detail) {
     if (move === Turntable.RECORD.TAKEN_OFF) {
       this.albumId = null;
+      this.turningTo = null;
       this.hand.takeOff(detail.seconds, this.outOfSightPx());
     } else if (move === Turntable.RECORD.PUT_ON) {
       const { album } = detail;
       this.albumId = album.id;
+      this.side = detail.side;
+      this.turningTo = null;
       this.useCopy(album.id === this.nextAlbumId && this.nextCopy ? this.nextCopy : this.makeCopy(album));
       this.disc.classList.remove('tv-empty');
       this.hand.putOn(detail.seconds, this.outOfSightPx());
+    } else if (move === Turntable.RECORD.TURNED_OVER) {
+      this.turningTo = detail.side;
+      this.hand.turnOver(detail.seconds);
     }
   }
 
@@ -303,25 +313,25 @@ class TurntableView {
   }
 
   /**
-   * Note how far into the album a player report is, and when it came; frames count on from it.
+   * Note how far into the side a player report is, and when it came; frames count on from it.
    * Reports from other music are ignored.
    *
    * @param {object|null} state The SDK's playback state.
    */
   hearPlayer(state) {
-    const time = this.turntable.albumTime(state);
+    const time = this.turntable.sideTime(state);
     if (time) {
       this.heard = { ...time, at: this.now(), running: !state.paused };
     }
   }
 
   /**
-   * How far through the album it is now: the last report, counted on by the clock while the
+   * How far through the side it is now: the last report, counted on by the clock while the
    * music runs.
    *
-   * @returns {number|null} From 0 to 1; null before the player has reported on the album.
+   * @returns {number|null} From 0 to 1; null before the player has reported on the side.
    */
-  albumFraction() {
+  sideFraction() {
     const h = this.heard;
     if (!h || h.totalSeconds <= 0) {
       return null;
@@ -361,8 +371,40 @@ class TurntableView {
     if (this.labelImage.getAttribute('src') !== label.image) {
       this.labelImage.src = label.image;
     }
+    this.copyOn = copy;
     this.copyToPrint = copy;
     this.labelToPrint = label;
+  }
+
+  /**
+   * Show the other side of a record being turned over, once it is past edge-on.
+   *
+   * @param {number} turnedDeg How far over it is; 0 once it is all the way over.
+   */
+  showOtherSide(turnedDeg) {
+    if (this.turningTo !== null && (turnedDeg >= 90 || !this.hand.isMoving())) {
+      this.side = this.turningTo;
+      this.turningTo = null;
+      this.useCopy(this.copyOn);
+    }
+  }
+
+  /**
+   * A record's turn, as drawn: turned as two hands turn it, the far edge coming up and over toward
+   * whoever stands at the deck (the bottom of the picture), about a line recordTurnAxisDeg off
+   * straight across. Past edge-on it is the other side that is seen, coming round from
+   * edge-on to flat.
+   *
+   * @param {number} turnedDeg From 0 to 180.
+   * @returns {string} A CSS transform; none for a record that is flat.
+   */
+  turnAt(turnedDeg) {
+    if (turnedDeg === 0) {
+      return '';
+    }
+    const seenDeg = turnedDeg < 90 ? turnedDeg : turnedDeg - 180;
+    const axis = (this.art.recordTurnAxisDeg * Math.PI) / 180;
+    return ` perspective(${this.art.recordTurnEyeDistancePx}px) rotate3d(${Math.cos(axis)}, ${Math.sin(axis)}, 0, ${-seenDeg}deg)`;
   }
 
   /**
@@ -376,15 +418,16 @@ class TurntableView {
     this.lastTime = time;
     const angle = this.motor.turn(seconds);
     const rim = this.rim.frameAt(angle, this.motor.speedFraction(), this.motor.stoppingDistanceDeg());
-    const fraction = this.status === Turntable.STATUS.PLAYING ? this.albumFraction() : null;
+    const fraction = this.status === Turntable.STATUS.PLAYING ? this.sideFraction() : null;
     if (fraction !== null) {
       this.arm.track(fraction);
     }
     const pose = this.arm.move(seconds);
     const carried = this.hand.move(seconds);
+    this.showOtherSide(carried.turnedDeg);
     if (this.container.getClientRects().length > 0) {
       const lifted = 1 + (carried.raised * this.art.recordLiftedGrowPercent) / 100;
-      this.disc.style.transform = `translateX(${carried.xPx}px) scale(${lifted})`;
+      this.disc.style.transform = `translateX(${carried.xPx}px) scale(${lifted})${this.turnAt(carried.turnedDeg)}`;
       this.disc.style.setProperty('--record-raised', String(carried.raised));
       this.disc.classList.toggle('tv-disc-raised', carried.raised > 0);
       this.frameBox.classList.toggle('tv-frame-open', this.hand.isMoving());   // the record may leave the deck
@@ -394,7 +437,7 @@ class TurntableView {
       this.rimTurning.style.transform = `rotate(${rim.turnDeg}deg)`;
       this.rimBlurred.style.opacity = String(rim.blur);
       if (this.copyToPrint && this.fontsLoaded) {
-        this.labelPrinter.print(this.labelSvg, this.copyToPrint, this.labelToPrint);
+        this.labelPrinter.print(this.labelSvg, this.copyToPrint, this.labelToPrint, this.side);
         this.copyToPrint = null;
       }
       this.record.style.transform = `rotate(${angle}deg)`;

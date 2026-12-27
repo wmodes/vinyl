@@ -5,15 +5,31 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Records are turned over. At the end of a side the needle rides the run-out and lifts, the arm
+  goes home, the record is flipped toward you, and the next side plays by itself. Albums of two or
+  more records change records after every second side. The tone arm crosses the record once a side.
+  Settings: `recordTurnAxisDeg`, `recordTurnEyeDistancePx`, and the sound `recordFlip`
+  (`audio/record-flip.wav`; cues `recordLiftsSeconds`, `recordLandsSeconds`).
+- Next on a side's last song changes the side at once. Previous on a later side's first song starts
+  that song again. An album played again is turned back to its first side.
+- `AlbumSides`: which songs are on which side, and which sides share a record.
+- The turntable bench has short pretend single, double, triple and quadruple albums.
 - Record labels can say any side, not just the first: each blank label prints its own side mark, in
   its own spot, lettering and way of counting (1, A, I or One). The side marks are gone from the
-  pictures. Settings: `sideNumbering` and `sideMark` in each of `turntableLabels`. Labels still
-  show side one: records aren't turned over yet.
+  pictures. Settings: `sideNumbering` and `sideMark` in each of `turntableLabels`.
 - The label sheet (`dev/label-sheet.html`) has a Side menu.
 
 ### Changed
 - An album too long for one record is divided into the sides of two or more, so its label lists
   only the songs on that side, not half the album. Setting: `longestAverageSideMinutes`.
+- `AlbumEndGuard` watches one side at a time, and says which track was playing when it ended.
+  `Turntable.albumTime` is now `sideTime`.
+- A new blank record picture: a true circle, its hole in the middle, slightly larger.
+
+### Fixed
+- Records sat about 6 pixels up and left of the platter's middle: they were lined up with the
+  spindle, which is off-center in the deck picture. They are lined up with the platter now
+  (`turntableRecordAtPx`).
 
 ## [v1.6.0] - 2026-12-27
 

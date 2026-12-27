@@ -1,6 +1,9 @@
 /**
  * AlbumEndGuard: ends playback when the album is over.
  *
+ * The turntable shows it the tracks of the side that is up, so here "the album" is one side: the
+ * guard stops the music at the side's end, and the turntable says whether another side follows.
+ *
  * The album is over when its last track finishes: the guard pauses a set lead time before that
  * moment, re-timed on every state it is shown (pauses and seeks move the moment).
  *
@@ -27,7 +30,8 @@ class AlbumEndGuard {
    * @param {object} options
    * @param {number} options.leadMs Pause this many milliseconds before the last track ends.
    * @param {Function} options.pause Pauses the player.
-   * @param {Function} options.onEnd Called with an AlbumEndGuard.REASON each time the album ends.
+   * @param {Function} options.onEnd Called each time the album ends, with an AlbumEndGuard.REASON
+   *   and the URIs of the track playing then.
    * @param {Function} [options.schedule] setTimeout, injectable for tests.
    * @param {Function} [options.cancel] clearTimeout, injectable for tests.
    * @param {boolean} [options.strict=false] Raise on bad values instead of warning.
@@ -119,7 +123,7 @@ class AlbumEndGuard {
     const uris = AlbumEndGuard.urisOf(state.track_window.current_track);
     if (!uris.some((uri) => this.albumUris.has(uri))) {
       if (!state.paused) {
-        this.end(AlbumEndGuard.REASON.LEFT_THE_ALBUM);
+        this.end(AlbumEndGuard.REASON.LEFT_THE_ALBUM, uris);
       }
       return;
     }
@@ -152,7 +156,7 @@ class AlbumEndGuard {
     const waitMs = Math.max(0, state.duration - state.position - this.leadMs);
     this.timer = this.schedule(() => {
       this.timer = null;
-      this.end(AlbumEndGuard.REASON.LAST_TRACK_ENDED);
+      this.end(AlbumEndGuard.REASON.LAST_TRACK_ENDED, AlbumEndGuard.currentUris(state));
     }, waitMs);
   }
 
@@ -160,12 +164,13 @@ class AlbumEndGuard {
    * Pause, and report the end the first time.
    *
    * @param {string} reason An AlbumEndGuard.REASON.
+   * @param {string[]} trackUris The playing track's URIs.
    */
-  end(reason) {
+  end(reason, trackUris) {
     this.pause();
     if (!this.ended) {
       this.ended = true;
-      this.onEnd(reason);
+      this.onEnd(reason, trackUris);
     }
   }
 

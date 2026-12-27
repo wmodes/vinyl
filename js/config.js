@@ -210,8 +210,8 @@ const VINYL_SETTINGS = {
   turntableArmImage: 'img/turntable/tone-arm-upscale.png',
 
   // Where the record's top-left corner sits on the deck, [x, y]; the record turns about its
-  // middle, which is the spindle.
-  turntableRecordAtPx: [86, 73],
+  // middle, which sits at the middle of the platter (platterRimCenterPx).
+  turntableRecordAtPx: [86.9, 74.4],
 
   // Where the reflection's top-left corner sits on the deck, [x, y]. It stays still while the
   // record turns under it.
@@ -252,6 +252,14 @@ const VINYL_SETTINGS = {
   // How far past the window's left edge a record is carried off, so its shadow is out of sight
   // too (in the deck picture's pixels). From 0 to 1000.
   recordCarriedPastEdgePx: 40,
+  // Turning a record over: how far the eye is from it (in the deck picture's pixels). Nearer, and
+  // the edge coming toward you swings up bigger; farther, and the record only narrows and widens.
+  // From 1500 to 100000.
+  recordTurnEyeDistancePx: 5000,
+  // The line a record is turned over about, in degrees clockwise from straight across the deck.
+  // At 0 the far edge comes straight toward you; higher, and it comes over more from the right,
+  // as hands really do it; below 0, more from the left. From -90 to 90.
+  recordTurnAxisDeg: 20,
 
   // The platter's speed, in turns a minute: 33.33 for an LP.
   platterRpm: 33.33,
@@ -468,6 +476,13 @@ const VINYL_SETTINGS = {
     recordLoad: [
       { file: 'audio/record-uncover-load.wav', volumePercent: 100, recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 },
     ],
+    // Turning the record over at the end of a side. recordLiftsSeconds: it comes off the platter
+    // (the clack), and starts to turn. recordLandsSeconds: it is set down again, its other side
+    // up (the clack). The further apart, the slower the turn, but the clacks are where the
+    // recording has them. Played at the volume it was recorded at (100).
+    recordFlip: [
+      { file: 'audio/record-flip.wav', volumePercent: 100, recordLiftsSeconds: 0.2, recordLandsSeconds: 1.8 },
+    ],
     // Skipping a track (when scratchOnNext or scratchOnPrevious is on).
     scratch: [
       { file: 'audio/scratch2.wav', volumePercent: 100 },
@@ -561,7 +576,7 @@ class VinylSettingsChecker {
     turntableRecordImage: 'img/turntable/album-blank.png',
     turntableReflectionImage: 'img/turntable/album-reflection.png',
     turntableArmImage: 'img/turntable/tone-arm-upscale.png',
-    turntableRecordAtPx: [86, 73],
+    turntableRecordAtPx: [86.9, 74.4],
     turntableReflectionAtPx: [87.5, 74.5],
     turntableArmHingeAtPx: [1394, 297],
     turntableArmHingeInImagePx: [198, 190],
@@ -576,6 +591,8 @@ class VinylSettingsChecker {
     recordHandLiftSeconds: 0.15,
     recordLiftedGrowPercent: 3,
     recordCarriedPastEdgePx: 40,
+    recordTurnEyeDistancePx: 5000,
+    recordTurnAxisDeg: 20,
     platterRpm: 33.33,
     platterSpinUpSeconds: 0.5,
     platterSpinDownSeconds: 1.0,
@@ -679,6 +696,7 @@ class VinylSettingsChecker {
         recordLiftsSeconds: 0.2, recordGoneSeconds: 0.75, recordSleevedSeconds: 1.4,
       }],
       recordLoad: [{ file: 'audio/record-uncover-load.wav', volumePercent: 100, recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 }],
+      recordFlip: [{ file: 'audio/record-flip.wav', volumePercent: 100, recordLiftsSeconds: 0.2, recordLandsSeconds: 1.8 }],
       scratch: [
         { file: 'audio/scratch2.wav', volumePercent: 100 },
         { file: 'audio/scratch3.wav', volumePercent: 100 },
@@ -710,6 +728,7 @@ class VinylSettingsChecker {
     crackle: [],
     recordUnload: ['recordLiftsSeconds', 'recordGoneSeconds', 'recordSleevedSeconds'],
     recordLoad: ['recordAppearsSeconds', 'recordLandsSeconds'],
+    recordFlip: ['recordLiftsSeconds', 'recordLandsSeconds'],
     scratch: [],
   });
 
@@ -799,6 +818,8 @@ class VinylSettingsChecker {
       recordHandLiftSeconds: num('recordHandLiftSeconds', 0, 10),
       recordLiftedGrowPercent: num('recordLiftedGrowPercent', 0, 20),
       recordCarriedPastEdgePx: num('recordCarriedPastEdgePx', 0, 1000),
+      recordTurnEyeDistancePx: num('recordTurnEyeDistancePx', 1500, 100000),
+      recordTurnAxisDeg: num('recordTurnAxisDeg', -90, 90),
       platterRpm: num('platterRpm', 1, 100),
       platterSpinUpSeconds: num('platterSpinUpSeconds', 0, 10),
       platterSpinDownSeconds: num('platterSpinDownSeconds', 0, 10),

@@ -99,12 +99,14 @@ test('record-changing settings out of range take their defaults', (t) => {
   t.mock.method(console, 'warn', () => {});
   const checked = VinylSettingsChecker.check({
     ...VINYL_SETTINGS, recordHandLiftSeconds: 10.5, recordLiftedGrowPercent: 21, recordCarriedPastEdgePx: 1001,
+    recordTurnEyeDistancePx: 100001, recordTurnAxisDeg: 91,
   });
-  for (const key of ['recordHandLiftSeconds', 'recordLiftedGrowPercent', 'recordCarriedPastEdgePx']) {
+  for (const key of ['recordHandLiftSeconds', 'recordLiftedGrowPercent', 'recordCarriedPastEdgePx', 'recordTurnEyeDistancePx', 'recordTurnAxisDeg']) {
     assert.equal(checked[key], D[key], key);
   }
-  const below = VinylSettingsChecker.check({ ...VINYL_SETTINGS, recordHandLiftSeconds: -0.1, recordLiftedGrowPercent: -1, recordCarriedPastEdgePx: -1 });
-  for (const key of ['recordHandLiftSeconds', 'recordLiftedGrowPercent', 'recordCarriedPastEdgePx']) {
+  const below = VinylSettingsChecker.check({ ...VINYL_SETTINGS, recordHandLiftSeconds: -0.1, recordLiftedGrowPercent: -1, recordCarriedPastEdgePx: -1,
+    recordTurnEyeDistancePx: 1499, recordTurnAxisDeg: -91 });
+  for (const key of ['recordHandLiftSeconds', 'recordLiftedGrowPercent', 'recordCarriedPastEdgePx', 'recordTurnEyeDistancePx', 'recordTurnAxisDeg']) {
     assert.equal(below[key], D[key], key);
   }
 });
@@ -113,10 +115,12 @@ test('the record sounds keep their cues, and one missing a cue is dropped with a
   const warn = t.mock.method(console, 'warn', () => {});
   const unload = { file: 'u.wav', volumePercent: 100, recordLiftsSeconds: 0.2, recordGoneSeconds: 0.75, recordSleevedSeconds: 1.4 };
   const load = { file: 'l.wav', volumePercent: 100, recordAppearsSeconds: 0.45, recordLandsSeconds: 1 };
+  const flip = { file: 'f.wav', volumePercent: 100, recordLiftsSeconds: 0.2, recordLandsSeconds: 1.8 };
   const checked = VinylSettingsChecker.check({
     ...VINYL_SETTINGS,
     sounds: {
       ...VINYL_SETTINGS.sounds,
+      recordFlip: [flip, { ...flip, file: 'g.wav', recordLiftsSeconds: undefined }, { ...flip, file: 'h.wav', recordLandsSeconds: undefined }],
       recordUnload: [unload, { ...unload, file: 'v.wav', recordGoneSeconds: undefined }],
       recordLoad: [load, { ...load, file: 'm.wav', recordLandsSeconds: undefined }],
     },
@@ -124,6 +128,9 @@ test('the record sounds keep their cues, and one missing a cue is dropped with a
   assert.deepEqual(checked.sounds.recordUnload, [{ ...unload, playFromSeconds: 0 }]);
   assert.deepEqual(checked.sounds.recordLoad, [{ ...load, playFromSeconds: 0 }]);
   const warned = warn.mock.calls.map((c) => c.arguments[0]).join('\n');
+  assert.deepEqual(checked.sounds.recordFlip, [{ ...flip, playFromSeconds: 0 }]);
+  assert.match(warned, /recordFlip\[1\]\.recordLiftsSeconds/);
+  assert.match(warned, /recordFlip\[2\]\.recordLandsSeconds/);
   assert.match(warned, /recordUnload\[1\]\.recordGoneSeconds/);
   assert.match(warned, /recordLoad\[1\]\.recordLandsSeconds/);
 });

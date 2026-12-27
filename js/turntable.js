@@ -16,18 +16,26 @@
  * pressed again it starts the platter and, once it is up to speed, lowers the needle. The needle
  * never goes down on a still platter: resume starts it first.
  *
- * The album's end is watched by an AlbumEndGuard, which calls albumEnded() when it has paused
- * the player. When the last track has played out, the needle rides the run-out groove: the
+ * An album is played side by side (AlbumSides, divided by a SideDivider). At the end of a side
+ * that isn't the last, the needle rides the run-out groove and lifts, the arm goes home, and the
+ * record is turned over, or, when both its sides have played, taken off and the album's next
+ * record put on; then the arm cues and the needle drops on the new side by itself. Next track on
+ * a side's last track does the same without the run-out. While the side is changed the status is
+ * STARTING, as when an album is put on.
+ *
+ * The end of each side is watched by an AlbumEndGuard, which calls albumEnded() when it has paused
+ * the player. When the album's last track has played out, the needle rides the run-out groove: the
  * needle-lift sound plays after the music, and the needle comes up and the crackle stops at
  * the lift sound's needleUpSeconds cue. The listener's settings are put back then.
  *
  * Listeners hear about status changes (onChange), the tone arm's moves (onNeedle), the platter
  * starting and stopping by the Start/Stop button (onPlatter; it also turns from the arm's cue
- * until it goes home), records going on and off the platter (onRecord), and problems (onProblem), and can ask how far into
- * the album a player state is (albumTime), from the album's tracks laid end to end.
+ * until it goes home), records going on and off the platter and being turned over (onRecord), and
+ * problems (onProblem), and can ask how far into the side a player state is (sideTime), from the
+ * side's tracks laid end to end.
  *
  * Usable in the browser as a plain script (defines the global Turntable) and in Node for tests
- * (module.exports). Needs the globals Album, AlbumEndGuard, AlbumTimeline, ArmTiming,
+ * (module.exports). Needs the globals Album, AlbumEndGuard, AlbumSides, ArmTiming,
  * PlaybackSettings, PlaybackSettingsKeeper and ValueCheck.
  */
 class Turntable {
@@ -61,7 +69,8 @@ class Turntable {
   /** Records going on and off the platter, told to onRecord listeners with a detail. */
   static RECORD = Object.freeze({
     TAKEN_OFF: 'takenOff',     // the record comes off the platter now; out of sight after detail.seconds
-    PUT_ON: 'putOn',           // detail.album's record comes into sight now; set on the platter after detail.seconds
+    PUT_ON: 'putOn',           // detail.album's record comes into sight now, detail.side up; set on the platter after detail.seconds
+    TURNED_OVER: 'turnedOver', // the record comes off the platter now and is turned to detail.side; set down after detail.seconds
   });
 
   static PROBLEM = Object.freeze({
@@ -81,6 +90,8 @@ class Turntable {
    * @param {SoundEffects} options.sounds The turntable's sounds.
    * @param {ArmTiming} options.armTiming How long the tone arm takes to cue and to lower the
    *   needle; the drop is timed by it (the same value the arm moves by).
+   * @param {SideDivider} options.divider Says which tracks are on which side (the same one the
+   *   labels are printed by).
    * @param {number} options.platterSpinUpSeconds From a stop to full speed (the same value the
    *   platter turns by); after Start/Stop starts it, the needle is lowered once it is up to speed.
    * @param {number} options.needleDropDelayMs Wait this long after setting up before the needle drops.
@@ -99,6 +110,7 @@ class Turntable {
     settingsKeeper,
     sounds,
     armTiming,
+    divider,
     platterSpinUpSeconds,
     needleDropDelayMs,
     settingsWaitMs,
@@ -116,6 +128,9 @@ class Turntable {
     this.armTiming = armTiming instanceof ArmTiming
       ? armTiming
       : ValueCheck.reject('Turntable armTiming must be an ArmTiming', ArmTiming.FALLBACK, strict);
+    this.divider = divider && typeof divider.divide === 'function'
+      ? divider
+      : ValueCheck.reject('Turntable divider must divide songs into sides', { divide: (songs) => [songs] }, strict);
     this.platterSpinUpSeconds = ValueCheck.number(platterSpinUpSeconds, {
       name: 'Turntable platterSpinUpSeconds', min: 0, max: 10, fallback: 0.5, strict,
     });
@@ -143,10 +158,12 @@ class Turntable {
     this.platterListeners = [];
     this.platterStopped = false; // whether Start/Stop has stopped the platter (the arm's cue starts it)
     this.recordAlbum = null;    // the album whose record is on the platter (or on its way on)
+    this.recordSide = 1;        // which of its album's sides is up
     this.armAway = false;       // whether the arm has left its rest
     this.problemListeners = [];
-    this.firstTrackHeard = Turntable.NO_TRACK;
-    this.timeline = null;       // the album's tracks laid end to end, once read
+    this.sides = null;          // the album's AlbumSides, once its tracks have been read
+    this.side = 1;              // the side being played, or being got ready to play
+    this.changingSide = false;  // whether the turntable is between two sides of the album
   }
 
   /** @returns {string} One of Turntable.STATUS. */
@@ -160,11 +177,11 @@ class Turntable {
   }
 
   /**
-   * @returns {{name: string, artist: string}} The album's first playable track, the one the
+   * @returns {{name: string, artist: string}} The side's first playable track, the one the
    *   needle drops on (a copy); both '' until the album's track list has been read.
    */
   firstTrack() {
-    return { ...this.firstTrackHeard };
+    return this.sides ? this.sides.firstTrack(this.side) : { ...Turntable.NO_TRACK };
   }
 
   /**
@@ -198,12 +215,13 @@ class Turntable {
     this.cancelTimers();
     this.guard.stopWatching();
     this.sounds.stopCrackle();
-    this.firstTrackHeard = Turntable.NO_TRACK;
-    this.timeline = null;
+    this.sides = null;
+    this.side = 1;
+    this.changingSide = false;
     this.setStatus(Turntable.STATUS.STARTING, album);
     // The record goes on and the arm cues over it while the album is set up; the needle drops
     // after both.
-    const onDeck = this.putRecordOn(album, run);
+    const onDeck = this.putRecordOn(album, 1, run);
     if (wasPlaying) {
       await this.device.pause();
     }
@@ -221,40 +239,41 @@ class Turntable {
     if (tracks.length === 0) {
       return this.fail(Turntable.PROBLEM.ALBUM_UNAVAILABLE);
     }
-    const trackUris = tracks.map((track) => track.uri);
-    this.firstTrackHeard = Object.freeze({ name: tracks[0].name, artist: tracks[0].artist });
-    this.timeline = new AlbumTimeline(tracks.map((track) => ({
-      uri: track.uri,
+    this.sides = new AlbumSides(this.divider.divide(tracks.map((track) => ({
+      ...track,
       seconds: Number.isFinite(track.seconds) && track.seconds > 0 ? track.seconds : 0,   // unknown: no room on the record
-    })));
+    }))));
     this.setStatus(Turntable.STATUS.STARTING, album);   // tell the listeners the first track
     await this.takeOver(deviceId);
     if (run !== this.run) {
       return false;
     }
-    this.guard.watch(trackUris);
+    this.guard.watch(this.sides.trackUris(1));
     this.later(this.needleDropDelayMs, async () => {
       await onDeck;
       if (run === this.run) {
-        this.dropNeedle(album, deviceId, trackUris[0]);
+        this.dropNeedle(album, deviceId);
       }
     });
     return true;
   }
 
   /**
-   * Get the album's record onto the platter, then cue the arm over it. Another album's record
-   * comes off first: the arm is sent home if it is out, and once it has cleared the record the
+   * Get the record with a side of the album onto the platter, that side up, then cue the arm over
+   * it. If the side is on the other face of the record that is on, the record is turned over.
+   * Another record (another album's, or another of this album's) comes off first. Either way the
+   * arm is sent home if it is out, and once it has cleared the record the flipping or the
    * unloading sound plays; the record lifts and is carried off on its cues, and when it is in its
    * sleeve the loading sound plays, the new record coming on on its cues. An empty platter gets
-   * only the loading; the album's own record stays on. If the album is given up meanwhile the
+   * only the loading; a record with the right side up stays as it is. If the album is given up meanwhile the
    * record still goes on, but the arm is not cued.
    *
    * @param {Album} album
-   * @param {object} run The album start this belongs to; a newer one stops it.
+   * @param {number} side The side of the album to have up.
+   * @param {object} run The album start or side change this belongs to; a newer one stops it.
    * @returns {Promise<void>} Resolves once the arm has cued over the record.
    */
-  putRecordOn(album, run) {
+  putRecordOn(album, side, run) {
     const ms = (seconds) => Math.round(seconds * 1000);
     return new Promise((cued) => {
       const cue = () => {
@@ -273,7 +292,8 @@ class Turntable {
         const landsMs = sound ? Math.max(appearsMs, ms(sound.recordLandsSeconds)) : 0;
         this.later(appearsMs, () => {
           this.recordAlbum = album;
-          this.tellRecord(Turntable.RECORD.PUT_ON, { album, seconds: (landsMs - appearsMs) / 1000 });
+          this.recordSide = side;
+          this.tellRecord(Turntable.RECORD.PUT_ON, { album, side, seconds: (landsMs - appearsMs) / 1000 });
         });
         this.later(landsMs, cue);
       };
@@ -289,15 +309,31 @@ class Turntable {
         });
         this.later(sleevedMs, load);
       };
-      if (this.recordAlbum && this.recordAlbum.id === album.id) {
-        cue();
-      } else if (!this.recordAlbum) {
+      const turnOver = () => {
+        const sound = this.sounds.choose('recordFlip');
+        this.sounds.play(sound);
+        const liftsMs = sound ? ms(sound.recordLiftsSeconds) : 0;
+        const landsMs = sound ? Math.max(liftsMs, ms(sound.recordLandsSeconds)) : 0;
+        this.later(liftsMs, () => {
+          this.recordSide = side;
+          this.tellRecord(Turntable.RECORD.TURNED_OVER, { side, seconds: (landsMs - liftsMs) / 1000 });
+        });
+        this.later(landsMs, cue);
+      };
+      const isOn = this.recordAlbum !== null && this.recordAlbum.id === album.id
+        && AlbumSides.onSameRecord(this.recordSide, side);
+      if (this.recordAlbum === null) {
         load();
-      } else if (this.armAway) {
-        this.sendArmHome();
-        this.later(ms(this.armTiming.clearSeconds()), unload);
+      } else if (isOn && this.recordSide === side) {
+        cue();
       } else {
-        unload();
+        const change = isOn ? turnOver : unload;
+        if (this.armAway) {
+          this.sendArmHome();
+          this.later(ms(this.armTiming.clearSeconds()), change);
+        } else {
+          change();
+        }
       }
     });
   }
@@ -328,14 +364,14 @@ class Turntable {
 
   /**
    * Lower the needle and play the drop sound so its thump comes as the needle lands; start the
-   * music and the crackle at the sound's cue times. If Spotify will not start the album,
+   * music and the crackle at the sound's cue times. The music is the side being played, from its
+   * first track. If Spotify will not start the album,
    * everything stops and the problem is reported, so no crackle plays over silence.
    *
    * @param {Album} album
    * @param {string} deviceId
-   * @param {string} firstTrackUri The album's first playable track.
    */
-  dropNeedle(album, deviceId, firstTrackUri) {
+  dropNeedle(album, deviceId) {
     const run = this.run;
     const drop = this.sounds.choose('needleDrop');
     const lowerMs = Math.round(this.armTiming.lowerSeconds * 1000);
@@ -346,8 +382,12 @@ class Turntable {
       const musicMs = drop ? Math.round(drop.musicStartsSeconds * 1000) : 0;
       const crackleMs = drop ? Math.round(drop.crackleStartsSeconds * 1000) : 0;
       this.later(musicMs, async () => {
+        // Until now the guard has kept the side before from playing on; from here it watches this one.
+        const trackUris = this.sides.trackUris(this.side);
+        this.changingSide = false;
+        this.guard.watch(trackUris);
         this.setStatus(Turntable.STATUS.PLAYING, album);
-        const started = await this.api.playAlbum(album.id, deviceId, firstTrackUri);
+        const started = await this.api.playAlbum(album.id, deviceId, trackUris[0]);
         if (!started && run === this.run) {
           this.cancelTimers();
           this.guard.stopWatching();
@@ -451,18 +491,19 @@ class Turntable {
   }
 
   /**
-   * How far into the album a player state is: the album's tracks laid end to end.
+   * How far into the side that is up a player state is: the side's tracks laid end to end.
    *
    * @param {object|null} state The SDK's playback state.
    * @returns {{elapsedSeconds: number, totalSeconds: number}|null} null before the album's
-   *   tracks have been read, and for a state not on the album.
+   *   tracks have been read, and for a state not on this side.
    */
-  albumTime(state) {
-    if (!this.timeline || !state) {
+  sideTime(state) {
+    if (!this.sides || !state) {
       return null;
     }
-    const elapsed = this.timeline.elapsedSeconds(AlbumEndGuard.currentUris(state), state.position);
-    return elapsed === null ? null : { elapsedSeconds: elapsed, totalSeconds: this.timeline.totalSeconds };
+    const timeline = this.sides.timeline(this.side);
+    const elapsed = timeline.elapsedSeconds(AlbumEndGuard.currentUris(state), state.position);
+    return elapsed === null ? null : { elapsedSeconds: elapsed, totalSeconds: timeline.totalSeconds };
   }
 
   /**
@@ -473,11 +514,17 @@ class Turntable {
    * @returns {boolean}
    */
   canSkipForward(state) {
-    return !this.guard.isLastTrack(state);
+    return this.hasNextSide() || !this.guard.isLastTrack(state);
+  }
+
+  /** @returns {boolean} Whether the album has a side after the one being played. */
+  hasNextSide() {
+    return this.sides !== null && this.side < this.sides.count;
   }
 
   /**
-   * Skip to the next track, with a scratch if turned on; not from the last track.
+   * Skip to the next track, with a scratch if turned on; not from the album's last track. From
+   * the last track of a side before that, the needle lifts at once and the side is changed.
    *
    * @returns {Promise<boolean>} Whether the skip was sent (false when not playing or on the
    *   last track).
@@ -486,8 +533,14 @@ class Turntable {
     if (this.currentStatus !== Turntable.STATUS.PLAYING) {
       return false;
     }
-    if (!this.canSkipForward(await this.device.currentState())) {
+    const state = await this.device.currentState();
+    if (this.currentStatus !== Turntable.STATUS.PLAYING || !this.canSkipForward(state)) {
       return false;
+    }
+    if (this.guard.isLastTrack(state)) {
+      const paused = this.device.pause();
+      this.changeSide(this.side + 1, { runsOut: false });
+      return paused;
     }
     if (this.scratchOnNext) {
       this.sounds.play(this.sounds.choose('scratch'));
@@ -496,7 +549,8 @@ class Turntable {
   }
 
   /**
-   * Go back to the previous track, with a scratch if turned on.
+   * Go back to the previous track, with a scratch if turned on. A side's first track has none
+   * before it: it starts again.
    *
    * @returns {Promise<boolean>} Whether the skip back was sent (false when not playing).
    */
@@ -506,6 +560,11 @@ class Turntable {
     }
     if (this.scratchOnPrevious) {
       this.sounds.play(this.sounds.choose('scratch'));
+    }
+    const state = await this.device.currentState();
+    const [firstUri] = this.sides.trackUris(this.side);
+    if (this.side > 1 && AlbumEndGuard.currentUris(state).includes(firstUri)) {
+      return this.api.playAlbum(this.currentAlbum.id, this.device.deviceId, firstUri);
     }
     return this.device.previousTrack();
   }
@@ -523,18 +582,32 @@ class Turntable {
   }
 
   /**
-   * The album is over and the guard has paused the player. After the last track played out,
-   * the needle lifts from the run-out groove; when the album was left some other way, the
+   * The side is over and the guard has paused the player. If it played out and the album has
+   * another side, that is played next; if the album went on to one of its other sides some other
+   * way (skipped to from outside this page), that side is put up and played from its start.
+   *
+   * Otherwise the album is over. After the last track played out, the needle lifts from the run-out groove; when the album was left some other way, the
    * crackle stops at once. Then the listener's settings are put back.
    *
    * @param {string} reason An AlbumEndGuard.REASON.
+   * @param {string[]} [trackUris] The URIs of the track that was playing.
    * @returns {Promise<void>}
    */
-  async albumEnded(reason) {
+  async albumEnded(reason, trackUris = []) {
+    if (this.changingSide) {
+      return;   // the side before, still being kept from playing on
+    }
+    const playedOut = reason === AlbumEndGuard.REASON.LAST_TRACK_ENDED;
+    const nextSide = this.hasNextSide() ? this.side + 1 : null;
+    const side = playedOut ? nextSide : (this.sides && this.sides.sideOf(trackUris));
+    if (side !== null) {
+      await this.changeSide(side, { runsOut: playedOut && this.currentStatus === Turntable.STATUS.PLAYING });
+      return;
+    }
     const wasPlaying = this.currentStatus === Turntable.STATUS.PLAYING;
     this.setStatus(Turntable.STATUS.ENDED, this.currentAlbum);
-    if (wasPlaying && reason === AlbumEndGuard.REASON.LAST_TRACK_ENDED) {
-      this.liftNeedle();
+    if (wasPlaying && playedOut) {
+      this.rideRunOut().then(() => this.sendArmHome());
     } else {
       this.sounds.stopCrackle();
       this.sendArmHome();
@@ -546,16 +619,47 @@ class Turntable {
   }
 
   /**
-   * Play the needle lift; the needle comes up, the crackle stops and the arm goes home at its
-   * needleUpSeconds cue (counted from where the sound starts playing, its playFromSeconds).
+   * Go on to another side of the album: get it up on the platter, then drop the needle on it. The
+   * music has stopped already.
+   *
+   * @param {number} side
+   * @param {{runsOut: boolean}} how Whether the needle rides the run-out groove first; otherwise
+   *   it lifts at once.
+   * @returns {Promise<void>} Resolves once the needle is on its way down; never, if another album
+   *   is chosen first (that cancels the timers this waits on).
    */
-  liftNeedle() {
+  async changeSide(side, { runsOut }) {
+    const run = {};
+    const album = this.currentAlbum;
+    this.run = run;
+    this.cancelTimers();
+    this.side = side;
+    this.changingSide = true;
+    this.setStatus(Turntable.STATUS.STARTING, album);
+    if (runsOut) {
+      await this.rideRunOut();
+    } else {
+      this.sounds.stopCrackle();
+    }
+    await this.putRecordOn(album, side, run);
+    this.dropNeedle(album, this.device.deviceId);
+  }
+
+  /**
+   * Play the needle lift: the needle rides the run-out groove, and comes up and the crackle stops
+   * at its needleUpSeconds cue (counted from where the sound starts playing, its playFromSeconds).
+   *
+   * @returns {Promise<void>} Resolves when the needle comes up; the arm can go home then.
+   */
+  rideRunOut() {
     const lift = this.sounds.choose('needleLift');
     this.sounds.play(lift);
     const upMs = lift ? Math.max(0, Math.round((lift.needleUpSeconds - lift.playFromSeconds) * 1000)) : 0;
-    this.later(upMs, () => {
-      this.sounds.stopCrackle();
-      this.sendArmHome();
+    return new Promise((up) => {
+      this.later(upMs, () => {
+        this.sounds.stopCrackle();
+        up();
+      });
     });
   }
 
@@ -617,10 +721,11 @@ class Turntable {
   }
 
   /**
-   * Listen to records going on and off the platter.
+   * Listen to records going on and off the platter and being turned over.
    *
    * @param {Function} listener Called with (move, detail): a Turntable.RECORD, and for TAKEN_OFF
-   *   {seconds} until it is out of sight, for PUT_ON {album, seconds} until it is set down.
+   *   {seconds} until it is out of sight, for PUT_ON {album, side, seconds}
+   *   and for TURNED_OVER {side, seconds} until it is set down.
    * @returns {Function} Call it to stop listening.
    */
   onRecord(listener) {
@@ -660,7 +765,7 @@ class Turntable {
    * @returns {boolean} false, for the caller to return.
    */
   fail(problem) {
-    this.timeline = null;
+    this.sides = null;
     this.setStatus(Turntable.STATUS.IDLE, null);
     this.sendArmHome();
     this.problemListeners.forEach((listener) => listener(problem));

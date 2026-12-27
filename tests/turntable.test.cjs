@@ -11,6 +11,8 @@ globalThis.PlaybackSettings = require('../js/playback-settings.js');
 globalThis.PlaybackSettingsKeeper = require('../js/playback-settings-keeper.js');
 globalThis.AlbumEndGuard = require('../js/album-end-guard.js');
 globalThis.AlbumTimeline = require('../js/album-timeline.js');
+globalThis.SideDivider = require('../js/side-divider.js');
+globalThis.AlbumSides = require('../js/album-sides.js');
 globalThis.ArmTiming = require('../js/arm-timing.js');
 const Turntable = require('../js/turntable.js');
 
@@ -27,6 +29,7 @@ const OTHER_ALBUM = new Album({ id: 'zyxwvutsrqponmlkjihgfe', name: 'Rain Dogs',
 const RECORD_VARIANTS = {
   recordUnload: { file: 'unload', recordLiftsSeconds: 0.2, recordGoneSeconds: 1.0, recordSleevedSeconds: 1.4 },
   recordLoad: { file: 'load', recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 },
+  recordFlip: { file: 'flip', recordLiftsSeconds: 0.2, recordLandsSeconds: 1.8 },
 };
 const ARM_TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.4 });
 // From choosing an album (set up at once here): the arm cues (lift and swing, 1.6 s), the needle
@@ -35,6 +38,9 @@ const ARM_TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSecon
 const DROP_MS = 1600;
 const SOUND_MS = DROP_MS + 600;
 const MUSIC_MS = SOUND_MS + 3500;
+
+// Every track on one side, for the tests that aren't about changing sides.
+const ONE_SIDE = { divide: (songs) => [songs] };
 
 /** A clock whose timers run only when it is advanced. */
 class FakeClock {
@@ -62,7 +68,7 @@ async function settle() {
 }
 
 /** A turntable wired as the app wires it; returns it and what happened, with times. */
-function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS, platterSpinUpSeconds = 0.5 } = {}) {
+function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS, platterSpinUpSeconds = 0.5, divider = ONE_SIDE } = {}) {
   const clock = new FakeClock();
   const events = [];
   const log = (what) => events.push({ at: clock.now, what });
@@ -112,13 +118,14 @@ function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS,
   const guard = new AlbumEndGuard({
     leadMs: 500,
     pause: () => device.pause(),
-    onEnd: (reason) => turntable.albumEnded(reason),
+    onEnd: (reason, trackUris) => turntable.albumEnded(reason, trackUris),
     schedule: (fn, ms) => clock.schedule(fn, ms),
     cancel: (t) => clock.cancel(t),
   });
   turntable = new Turntable({
     device, api, guard, settingsKeeper, sounds,
     armTiming: ARM_TIMING,
+    divider,
     platterSpinUpSeconds,
     needleDropDelayMs: 500,
     settingsWaitMs: 1000,
@@ -394,44 +401,45 @@ test('only the album\'s own tracks count as album tracks', async () => {
   assert.equal(t.turntable.isAlbumTrack(null), false);
 });
 
-test('album time: the album\'s tracks end to end, once they have been read', async () => {
+test('side time: the album\'s tracks end to end, once they have been read', async () => {
   const t = makeTurntable();
-  assert.equal(t.turntable.albumTime(state(TRACKS[1])), null);
+  assert.equal(t.turntable.sideTime(state(TRACKS[1])), null);
   await startPlaying(t);
-  assert.deepEqual(t.turntable.albumTime(state(TRACKS[1], { position: 30000 })), { elapsedSeconds: 90, totalSeconds: 180 });
+  assert.deepEqual(t.turntable.sideTime(state(TRACKS[1], { position: 30000 })), { elapsedSeconds: 90, totalSeconds: 180 });
   const relinked = state('spotify:track:elsewhere');
   relinked.track_window.current_track.linked_from = { uri: TRACKS[2] };
-  assert.deepEqual(t.turntable.albumTime(relinked), { elapsedSeconds: 120, totalSeconds: 180 });
-  assert.equal(t.turntable.albumTime(state('spotify:track:autoplay')), null);
-  assert.equal(t.turntable.albumTime(null), null);
+  assert.deepEqual(t.turntable.sideTime(relinked), { elapsedSeconds: 120, totalSeconds: 180 });
+  assert.equal(t.turntable.sideTime(state('spotify:track:autoplay')), null);
+  assert.equal(t.turntable.sideTime(null), null);
 });
 
-test('album time is forgotten when another album starts, and a track of unknown length takes no time', async () => {
+test('side time is forgotten when another album starts, and a track of unknown length takes no time', async () => {
   const t = makeTurntable();
   await startPlaying(t);
   t.api.seconds = undefined;
   t.turntable.playAlbum(ALBUM);
-  assert.equal(t.turntable.albumTime(state(TRACKS[1])), null);
+  assert.equal(t.turntable.sideTime(state(TRACKS[1])), null);
   await settle();
   await t.clock.advance(MUSIC_MS);
-  assert.deepEqual(t.turntable.albumTime(state(TRACKS[2], { position: 5000 })), { elapsedSeconds: 0, totalSeconds: 0 });
+  assert.deepEqual(t.turntable.sideTime(state(TRACKS[2], { position: 5000 })), { elapsedSeconds: 0, totalSeconds: 0 });
 });
 
-test('album time is forgotten when Spotify will not start the album', async () => {
+test('side time is forgotten when Spotify will not start the album', async () => {
   const t = makeTurntable();
   t.api.accepts = false;
   t.turntable.playAlbum(ALBUM);
   await settle();
   await t.clock.advance(SOUND_MS);
-  assert.notEqual(t.turntable.albumTime(state(TRACKS[0])), null, 'known while the needle drops');
+  assert.notEqual(t.turntable.sideTime(state(TRACKS[0])), null, 'known while the needle drops');
   await t.clock.advance(3500);
   await settle();
-  assert.equal(t.turntable.albumTime(state(TRACKS[0])), null);
+  assert.equal(t.turntable.sideTime(state(TRACKS[0])), null);
 });
 
 test('a bad arm timing falls back to the shipped times, with a warning; strict raises', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
   const options = {
+    divider: ONE_SIDE,
     platterSpinUpSeconds: 0.5, needleDropDelayMs: 500, settingsWaitMs: 1000, scratchOnNext: true, scratchOnPrevious: true,
   };
   const turntable = new Turntable({ ...options, armTiming: { lowerSeconds: 1 } });
@@ -449,7 +457,7 @@ test('the first record onto an empty platter: the loading sound only, then the a
   await t.clock.advance(10000);
   assert.equal(t.at('sound load'), 0);
   assert.equal(t.at('record putOn'), 450);
-  assert.deepEqual(t.records, [{ move: 'putOn', album: ALBUM, seconds: 0.55 }]);
+  assert.deepEqual(t.records, [{ move: 'putOn', album: ALBUM, side: 1, seconds: 0.55 }]);
   assert.equal(t.at('needle cueing'), 1000, 'once the record is set down');
   assert.equal(t.at('needle lowering'), 2600);
   assert.ok(!t.what().includes('sound unload'));
@@ -474,7 +482,7 @@ test('another album\'s record: the arm goes home, the record comes off, the new 
   assert.equal(since('needle cueing'), 4400);
   assert.equal(since('needle lowering'), 6000);
   assert.deepEqual(t.records.slice(before), [
-    { move: 'takenOff', seconds: 0.8 }, { move: 'putOn', album: OTHER_ALBUM, seconds: 0.55 },
+    { move: 'takenOff', seconds: 0.8 }, { move: 'putOn', album: OTHER_ALBUM, side: 1, seconds: 0.55 },
   ]);
 });
 
@@ -550,7 +558,7 @@ test('another album chosen after the record came off: the new one just goes on',
   t.turntable.playAlbum(ALBUM);
   await settle();
   await t.clock.advance(10000);
-  assert.deepEqual(t.records.slice(before), [{ move: 'putOn', album: ALBUM, seconds: 0.55 }]);
+  assert.deepEqual(t.records.slice(before), [{ move: 'putOn', album: ALBUM, side: 1, seconds: 0.55 }]);
 });
 
 test('record cues out of order are taken in order: nothing waits on an earlier cue', async () => {
@@ -576,7 +584,7 @@ test('record cues out of order are taken in order: nothing waits on an earlier c
   assert.equal(since('record putOn'), 3100);
   assert.equal(since('needle cueing'), 3100, 'set down no earlier than it appeared');
   assert.deepEqual(t.records.slice(before), [
-    { move: 'takenOff', seconds: 0 }, { move: 'putOn', album: OTHER_ALBUM, seconds: 0 },
+    { move: 'takenOff', seconds: 0 }, { move: 'putOn', album: OTHER_ALBUM, side: 1, seconds: 0 },
   ]);
 });
 
@@ -689,4 +697,318 @@ test('the first playable track\'s name is known while the needle drops, and the 
   assert.deepEqual(told[0], [Turntable.STATUS.STARTING, { name: '', artist: '' }]);
   t.turntable.firstTrack().name = 'changed';
   assert.equal(t.turntable.firstTrack().name, 'name of spotify:track:b');   // a copy
+});
+
+//
+// Sides: a double album, two one-minute tracks to a side.
+//
+const DOUBLE = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((letter) => `spotify:track:${letter}`);
+const TWO_A_SIDE = {
+  divide: (songs) => songs.reduce((sides, song, i) => {
+    if (i % 2 === 0) { sides.push([]); }
+    sides.at(-1).push(song);
+    return sides;
+  }, []),
+};
+// From a side's end to the needle coming up out of the run-out, and from there to the arm clear.
+const RUN_OUT_MS = 3600;
+const CLEAR_MS = 2000;
+// From the new side being ready on the platter (the arm's cue) to its music.
+const CUE_TO_MUSIC_MS = MUSIC_MS;
+
+/** A turntable playing the double album, just started on side one. */
+async function playDouble() {
+  const t = makeTurntable({ recordSounds: true, divider: TWO_A_SIDE });
+  t.api.tracks = DOUBLE;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+  t.api.startedAt = null;
+  return t;
+}
+
+/** Play a side's last track out, and note when its music stopped. */
+async function playOut(t, uri) {
+  t.guard.update(state(uri, { position: 59000 }));   // the guard stops it 500 ms on
+  await t.clock.advance(500);
+  t.endedAt = t.clock.now;
+  t.since = (what) => t.at(what) - t.endedAt;
+}
+
+test('the end of a side: run-out, arm home, the record turned over, and the next side plays', async () => {
+  const t = await playDouble();
+  const before = t.records.length;
+  await playOut(t, DOUBLE[1]);
+  assert.equal(t.since('music paused'), 0);
+  assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
+  assert.equal(t.turntable.firstTrack().name, `name of ${DOUBLE[2]}`, 'the track the needle will drop on');
+  await t.clock.advance(20000);
+  assert.equal(t.since('sound lift'), 0);
+  assert.equal(t.since('crackle off'), RUN_OUT_MS);
+  assert.equal(t.since('needle goingHome'), RUN_OUT_MS);
+  assert.equal(t.since('sound flip'), RUN_OUT_MS + CLEAR_MS, 'once the arm has cleared the record');
+  assert.equal(t.since('record turnedOver'), RUN_OUT_MS + CLEAR_MS + 200);
+  assert.equal(t.since('needle cueing'), RUN_OUT_MS + CLEAR_MS + 1800, 'once the record is down');
+  assert.equal(t.since('music starts'), RUN_OUT_MS + CLEAR_MS + 1800 + CUE_TO_MUSIC_MS);
+  assert.equal(t.since('crackle on'), t.since('music starts'));
+  assert.equal(t.api.startedAt, DOUBLE[2]);
+  assert.deepEqual(t.records.slice(before), [{ move: 'turnedOver', side: 2, seconds: 1.6 }]);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+});
+
+test('after both sides of a record, the album\'s next record goes on', async () => {
+  const t = await playDouble();
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  const before = t.records.length;
+  await playOut(t, DOUBLE[3]);
+  await t.clock.advance(20000);
+  assert.equal(t.since('sound unload'), RUN_OUT_MS + CLEAR_MS);
+  assert.deepEqual(t.records.slice(before), [
+    { move: 'takenOff', seconds: 0.8 }, { move: 'putOn', album: ALBUM, side: 3, seconds: 0.55 },
+  ]);
+  assert.equal(t.api.startedAt, DOUBLE[4]);
+});
+
+test('a double plays all four sides, then ends', async () => {
+  const t = await playDouble();
+  for (const last of [1, 3, 5]) {
+    await playOut(t, DOUBLE[last]);
+    await t.clock.advance(20000);
+    assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+    assert.equal(t.api.startedAt, DOUBLE[last + 1]);
+  }
+  await playOut(t, DOUBLE[7]);
+  await t.clock.advance(20000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
+  assert.deepEqual(t.records.map((r) => [r.move, r.side]), [
+    ['putOn', 1], ['turnedOver', 2], ['takenOff', undefined], ['putOn', 3], ['turnedOver', 4],
+  ]);
+});
+
+test('side time and album tracks are those of the side that is up', async () => {
+  const t = await playDouble();
+  assert.deepEqual(t.turntable.sideTime(state(DOUBLE[1], { position: 30000 })), { elapsedSeconds: 90, totalSeconds: 120 });
+  assert.equal(t.turntable.sideTime(state(DOUBLE[2])), null);
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  assert.deepEqual(t.turntable.sideTime(state(DOUBLE[2], { position: 30000 })), { elapsedSeconds: 30, totalSeconds: 120 });
+  assert.equal(t.turntable.isAlbumTrack(state(DOUBLE[2])), true);
+  assert.equal(t.turntable.isAlbumTrack(state(DOUBLE[1])), false);
+});
+
+test('next on a side\'s last track lifts the needle at once and changes the side', async () => {
+  const t = await playDouble();
+  t.device.state = state(DOUBLE[1]);
+  assert.equal(t.turntable.canSkipForward(t.device.state), true);
+  const start = t.clock.now;
+  const before = t.events.length;
+  assert.equal(await t.turntable.nextTrack(), true);
+  await t.clock.advance(20000);
+  const what = t.what().slice(before);
+  assert.ok(!what.includes('sound lift') && !what.includes('sound scratch') && !what.includes('next track'));
+  assert.equal(t.at('music paused'), start);
+  assert.equal(t.at('crackle off'), start);
+  assert.equal(t.at('needle goingHome'), start);
+  assert.equal(t.at('sound flip'), start + CLEAR_MS);
+  assert.equal(t.api.startedAt, DOUBLE[2]);
+});
+
+test('next does nothing on the last side\'s last track', async () => {
+  const t = await playDouble();
+  for (const last of [1, 3, 5]) {
+    await playOut(t, DOUBLE[last]);
+    await t.clock.advance(20000);
+  }
+  assert.equal(t.turntable.canSkipForward(state(DOUBLE[6])), true);
+  t.device.state = state(DOUBLE[7]);
+  assert.equal(t.turntable.canSkipForward(t.device.state), false);
+  assert.equal(await t.turntable.nextTrack(), false);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+});
+
+test('previous on a later side\'s first track starts it again; elsewhere it goes back a track', async () => {
+  const t = await playDouble();
+  t.device.state = state(DOUBLE[0]);
+  await t.turntable.previousTrack();
+  assert.equal(t.api.startedAt, null, 'the album\'s first track is left to Spotify');
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  t.api.startedAt = null;
+  t.device.state = state(DOUBLE[2]);
+  const before = t.events.length;
+  await t.turntable.previousTrack();
+  assert.equal(t.api.startedAt, DOUBLE[2]);
+  assert.ok(!t.what().slice(before).includes('previous track'));
+  t.device.state = state(DOUBLE[3]);
+  await t.turntable.previousTrack();
+  assert.equal(t.what().at(-1), 'previous track');
+});
+
+test('an album skipped to another side from outside the page: that side is put up, with no run-out', async () => {
+  const t = await playDouble();
+  const before = t.events.length;
+  t.guard.update(state(DOUBLE[5]));
+  await settle();
+  assert.equal(t.at('needle goingHome'), t.clock.now);
+  await t.clock.advance(20000);
+  assert.ok(!t.what().slice(before).includes('sound lift'));
+  assert.equal(t.records.at(-1).side, 3);
+  assert.equal(t.api.startedAt, DOUBLE[4], 'from the side\'s start');
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+});
+
+test('other music on a double ends the album, as on any other', async () => {
+  const t = await playDouble();
+  t.guard.update(state('spotify:track:autoplay'));
+  await settle();
+  assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
+});
+
+test('Spotify playing on while the side is changed is stopped, and changes nothing else', async () => {
+  const t = await playDouble();
+  await playOut(t, DOUBLE[1]);
+  const pauses = () => t.what().filter((w) => w === 'music paused').length;
+  const paused = pauses();
+  t.guard.update(state(DOUBLE[2]));                       // the pause did not hold
+  assert.equal(pauses(), paused + 1);
+  t.guard.update(state(DOUBLE[1], { position: 59600 }));  // or the old track was started again
+  await t.clock.advance(20000);
+  assert.equal(t.what().filter((w) => w === 'sound flip').length, 1);
+  assert.equal(t.since('music starts'), RUN_OUT_MS + CLEAR_MS + 1800 + CUE_TO_MUSIC_MS);
+  assert.equal(t.api.startedAt, DOUBLE[2]);
+});
+
+test('the same album again, with side two up: the record is turned back to side one', async () => {
+  const t = await playDouble();
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  const before = t.records.length;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(20000);
+  assert.deepEqual(t.records.slice(before).map((r) => [r.move, r.side]), [['turnedOver', 1]]);
+  assert.equal(t.api.startedAt, DOUBLE[0]);
+});
+
+test('another album chosen while the side is changed: its record goes on instead', async () => {
+  for (const ms of [1000, RUN_OUT_MS + 500, RUN_OUT_MS + CLEAR_MS + 100, RUN_OUT_MS + CLEAR_MS + 1000]) {
+    const t = await playDouble();
+    await playOut(t, DOUBLE[1]);
+    await t.clock.advance(ms);
+    t.turntable.playAlbum(OTHER_ALBUM);
+    await settle();
+    await t.clock.advance(30000);
+    assert.equal(t.what().filter((w) => w === 'music starts').length, 2, `after ${ms} ms`);
+    assert.equal(t.records.at(-1).album, OTHER_ALBUM);
+    assert.equal(t.records.at(-1).side, 1);
+    assert.equal(t.api.startedAt, DOUBLE[0]);
+    await playOut(t, DOUBLE[1]);
+    await t.clock.advance(20000);
+    assert.deepEqual([t.records.at(-1).move, t.records.at(-1).side], ['turnedOver', 2], 'its own sides change too');
+  }
+});
+
+test('a flip with no sound to time it by is done at once', async () => {
+  const { recordFlip, ...others } = RECORD_VARIANTS;
+  const t = makeTurntable({ recordSounds: true, recordVariants: others, divider: TWO_A_SIDE });
+  t.api.tracks = DOUBLE;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  assert.deepEqual(t.records.at(-1), { move: 'turnedOver', side: 2, seconds: 0 });
+  assert.equal(t.since('needle cueing'), RUN_OUT_MS + CLEAR_MS);
+});
+
+test('Spotify refusing the next side is reported, and the turntable goes idle', async () => {
+  const t = await playDouble();
+  t.api.accepts = false;
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  assert.deepEqual(t.problems, [Turntable.PROBLEM.ALBUM_REFUSED]);
+  assert.equal(t.turntable.status(), Turntable.STATUS.IDLE);
+  assert.equal(t.turntable.firstTrack().name, '');
+});
+
+test('a bad divider falls back to one side, with a warning; strict raises', (t) => {
+  const warn = t.mock.method(console, 'warn', () => {});
+  const options = {
+    armTiming: ARM_TIMING, platterSpinUpSeconds: 0.5, needleDropDelayMs: 500, settingsWaitMs: 1000, scratchOnNext: true, scratchOnPrevious: true,
+  };
+  const turntable = new Turntable({ ...options, divider: {} });
+  assert.match(warn.mock.calls[0].arguments[0], /divider/);
+  assert.deepEqual(turntable.divider.divide(['a', 'b']), [['a', 'b']]);
+  assert.throws(() => new Turntable({ ...options, strict: true }), /divider/);
+});
+
+test('other music while an album is being put on ends it, even one chosen while a side was changed', async () => {
+  const fresh = makeTurntable({ recordSounds: true, divider: TWO_A_SIDE });
+  fresh.turntable.playAlbum(ALBUM);
+  const midChange = await playDouble();
+  await playOut(midChange, DOUBLE[1]);
+  await midChange.clock.advance(1000);
+  midChange.turntable.playAlbum(OTHER_ALBUM);
+  for (const t of [fresh, midChange]) {
+    await settle();
+    await t.clock.advance(300);
+    assert.equal(t.turntable.status(), Turntable.STATUS.STARTING);
+    t.guard.update(state('spotify:track:autoplay'));
+    await settle();
+    assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
+  }
+});
+
+test('a flip whose cues are out of order takes no time, never less', async () => {
+  const flip = { file: 'flip', recordLiftsSeconds: 1, recordLandsSeconds: 0.4 };
+  const t = makeTurntable({ recordSounds: true, recordVariants: { ...RECORD_VARIANTS, recordFlip: flip }, divider: TWO_A_SIDE });
+  t.api.tracks = DOUBLE;
+  t.turntable.playAlbum(ALBUM);
+  await settle();
+  await t.clock.advance(10000);
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  assert.deepEqual(t.records.at(-1), { move: 'turnedOver', side: 2, seconds: 0 });
+  assert.equal(t.since('needle cueing'), t.since('record turnedOver'));
+});
+
+test('with no album read yet there is nothing to skip past, and an end is just an end', async () => {
+  const t = makeTurntable();
+  assert.equal(t.turntable.canSkipForward(null), true);
+  await t.turntable.albumEnded(AlbumEndGuard.REASON.LEFT_THE_ALBUM, ['x']);
+  assert.equal(t.turntable.status(), Turntable.STATUS.ENDED);
+});
+
+test('next, then pause before the player has answered: the pause wins', async () => {
+  const t = await playDouble();
+  t.device.state = state(DOUBLE[1]);
+  const skipping = t.turntable.nextTrack();
+  t.turntable.pause();
+  assert.equal(await skipping, false);
+  await t.clock.advance(20000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED);
+  assert.ok(!t.what().includes('sound flip'));
+});
+
+test('a side played out from outside the page while the needle was up: no run-out, and the side changes', async () => {
+  const t = await playDouble();
+  await t.turntable.pause();
+  await playOut(t, DOUBLE[1]);
+  await t.clock.advance(20000);
+  assert.ok(!t.what().includes('sound lift'));
+  assert.equal(t.since('needle goingHome'), 0);
+  assert.equal(t.api.startedAt, DOUBLE[2]);
+});
+
+test('next while the needle is still coming down on a side\'s last track: the old side does not start up again', async () => {
+  const t = await playDouble();
+  t.device.state = state(DOUBLE[1]);
+  await t.turntable.pause();
+  await t.turntable.resume();
+  await t.turntable.nextTrack();
+  await t.clock.advance(20000);
+  assert.ok(!t.what().includes('music resumed'));
+  assert.equal(t.api.startedAt, DOUBLE[2]);
 });
