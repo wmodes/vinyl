@@ -4,8 +4,9 @@
 # /etc/caddy/sites/. Add this line inside the modes.io { } block in /etc/caddy/sites/modes.io.caddy:
 #   import /home/debian/vinyl/album-recommender/setupfiles/album-recommender.caddy
 #
-# Check the whole config BEFORE reloading (other sites share this Caddy):
-# % sudo caddy validate --config /etc/caddy/Caddyfile
+# Check the whole config BEFORE reloading (other sites share this Caddy). Check it as the caddy user:
+# as root it makes log files that Caddy can't open, and the reload then fails.
+# % sudo -u caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 #
 # Reload (graceful; never restart while other sites are live):
 # % sudo systemctl reload caddy
