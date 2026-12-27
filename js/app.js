@@ -8,7 +8,8 @@
  * listening history (RecordKeeper) and past searches (SearchKeeper), and the views (SearchBox,
  * AlbumGrid, RecentsList, HomePanel, BrowsePanel, PanelSwitcher, ControlButtons,
  * TurntableControls, and TurntableView with its PlatterMotor, PlatterRim, ToneArm, RecordHand,
- * LabelStock and LabelPrinter), with OtherAlbumsFinder finding the home page's "Other albums".
+ * LabelStock and LabelPrinter), with OtherAlbumsFinder finding the home page's "Other albums" and
+ * RecommendedAlbumsFinder its "Recommended albums".
  *
  * A browser script: defines the global VinylApp and starts it once the page has loaded.
  */
@@ -44,7 +45,7 @@ class VinylApp {
     this.turntable.onChange(() => this.showShelf());
     this.home.fadeGreetingAfter(this.config.greetingFadeAfterMinutes * 60 * 1000);
     this.showShelf();
-    this.showOtherAlbums('deal');
+    this.showSuggestions('deal');
     this.recents.show(this.records.recents());
     this.browse.showSaved(this.searches.searches());
   }
@@ -121,9 +122,25 @@ class VinylApp {
       count: config.otherAlbumsCount,
       albumsPerArtist: config.artistAlbumsLookedAtCount,
     });
-    this.otherAlbumsRequest = 0;   // the latest search for "Other albums"; older answers are dropped
+    this.recommendedFinder = new RecommendedAlbumsFinder({
+      recommender: new RecommenderClient({
+        address: config.recommenderAddress,
+        timeoutSeconds: config.recommenderTimeoutSeconds,
+      }),
+      api: this.api,
+      records: this.records,
+      keeper: new RecommendedAlbumsKeeper({
+        storage: win.localStorage,
+        keptDays: config.recommendedKeptDays,
+        keptCount: config.recommendedFromCount,
+      }),
+      count: config.recommendedAlbumsCount,
+      fromCount: config.recommendedFromCount,
+      resultsLookedAt: config.recommendedResultsLookedAtCount,
+      titleMatchPercent: config.recommendedTitleMatchPercent,
+    });
+    this.suggestionsRequest = 0;   // the latest search for albums to suggest; older answers are dropped
     this.panelShowing = 'home';    // the page opens on the home page
-    this.otherAlbumsStale = false; // an album was played away from the home page since the deal
   }
 
   /** The Spotify player, the sounds, and the turntable that plays the record. */
@@ -183,13 +200,18 @@ class VinylApp {
     const doc = win.document;
     doc.documentElement.style.setProperty('--shelf-albums-across', String(config.shelfAlbumsAcross));
     const pick = (album) => this.playAlbum(album);
+    // An album chosen in Browse is played, and the home page shows it on the turntable.
+    const pickInBrowse = (album) => {
+      this.playAlbum(album);
+      this.panels.show('home');
+    };
     this.browse = new BrowsePanel({
       saved: doc.getElementById('saved-searches'),
       savedRows: doc.getElementById('saved-search-rows'),
       hint: doc.querySelector('.saved-searches-hint'),
       results: doc.getElementById('results'),
-      resultsGrid: new AlbumGrid({ container: doc.getElementById('results-list'), onPick: pick }),
-      makeGrid: (container) => new AlbumGrid({ container, onPick: pick }),
+      resultsGrid: new AlbumGrid({ container: doc.getElementById('results-list'), onPick: pickInBrowse }),
+      makeGrid: (container) => new AlbumGrid({ container, onPick: pickInBrowse }),
       albumsPerRow: config.savedSearchAlbumsShown,
     });
     doc.querySelector('.saved-searches-hint').textContent = config.messages.noSavedSearches;
@@ -231,6 +253,8 @@ class VinylApp {
       recentsGrid: new AlbumGrid({ container: doc.getElementById('recents-row-list'), onPick: pick }),
       jumpBackIn: doc.getElementById('throwbacks'),
       jumpBackInGrid: new AlbumGrid({ container: doc.getElementById('throwback-list'), onPick: pick, showYear: false }),
+      recommended: doc.getElementById('recommended-albums'),
+      recommendedGrid: new AlbumGrid({ container: doc.getElementById('recommended-albums-list'), onPick: pick }),
       otherAlbums: doc.getElementById('other-albums'),
       otherAlbumsGrid: new AlbumGrid({ container: doc.getElementById('other-albums-list'), onPick: pick }),
       welcome: doc.getElementById('welcome'),
@@ -405,11 +429,7 @@ class VinylApp {
     this.records.add(album);
     this.recents.show(this.records.recents());
     this.showShelf();
-    if (this.panelShowing === 'home') {
-      this.showOtherAlbums('refill');
-    } else {
-      this.otherAlbumsStale = true;
-    }
+    this.showSuggestions(this.panelShowing === 'home' ? 'refill' : 'deal');
   }
 
   /**
@@ -429,19 +449,24 @@ class VinylApp {
   }
 
   /**
-   * Show "Other albums": a fresh deal when the page opens and when the listener comes back to the
-   * home page after playing an album elsewhere; a refill (only the albums since played swapped
-   * out, in place) when an album is played on the home page.
+   * Show albums to try, when the page opens and after each album played: "Recommended albums",
+   * or, only when there is nothing to recommend, "Other albums".
    *
-   * @param {'deal'|'refill'} how
+   * @param {'deal'|'refill'} how For "Other albums": a fresh deal, or (when an album is played on
+   *   the home page, where the row is in sight) only the albums since played swapped out, in place.
    * @returns {Promise<void>}
    */
-  async showOtherAlbums(how) {
-    this.otherAlbumsRequest += 1;
-    const request = this.otherAlbumsRequest;
-    const albums = await (how === 'deal' ? this.otherAlbumsFinder.deal() : this.otherAlbumsFinder.refill());
-    if (request === this.otherAlbumsRequest) {
-      this.home.showOtherAlbums(albums);
+  async showSuggestions(how) {
+    this.suggestionsRequest += 1;
+    const request = this.suggestionsRequest;
+    const recommended = await this.recommendedFinder.find();
+    let others = [];
+    if (recommended.length === 0 && request === this.suggestionsRequest) {
+      others = await (how === 'deal' ? this.otherAlbumsFinder.deal() : this.otherAlbumsFinder.refill());
+    }
+    if (request === this.suggestionsRequest) {
+      this.home.showRecommended(recommended);
+      this.home.showOtherAlbums(others);
     }
   }
 
@@ -481,8 +506,7 @@ class VinylApp {
 
   /**
    * A panel was shown: the Browse panel before the visit's first search puts the cursor in the
-   * search field; coming to the home page deals "Other albums" afresh when an album was played
-   * away from it since the last deal (otherwise the row stays as it was).
+   * search field.
    *
    * @param {string} name
    */
@@ -492,10 +516,6 @@ class VinylApp {
       this.searchBox.focus();
     }
     this.panelShowing = name;
-    if (name === 'home' && this.otherAlbumsStale && !this.signInPanel.isShowing()) {
-      this.otherAlbumsStale = false;
-      this.showOtherAlbums('deal');
-    }
   }
 }
 

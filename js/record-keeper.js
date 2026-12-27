@@ -58,6 +58,18 @@ class RecordKeeper {
   }
 
   /**
+   * Every album kept, most played first; equal counts keep the most recently played first.
+   *
+   * @returns {Album[]}
+   */
+  mostPlayed() {
+    return [...this.recentList, ...this.throwbackList]
+      .map((album, order) => ({ album, order, plays: this.playsOf(album.id) }))
+      .sort((a, b) => b.plays - a.plays || a.order - b.order)
+      .map((entry) => entry.album);
+  }
+
+  /**
    * How many times an album has been played (counted since play counting began).
    *
    * @param {string} albumId

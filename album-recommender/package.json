@@ -1,0 +1,14 @@
+{
+  "name": "album-recommender",
+  "private": true,
+  "description": "Vinyl's helper: takes an album, asks Claude Haiku, and gives back three albums to try.",
+  "scripts": {
+    "start": "node --env-file=.env main.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}

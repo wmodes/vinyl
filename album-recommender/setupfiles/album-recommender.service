@@ -1,0 +1,35 @@
+# Album recommender systemd service file (Vinyl's helper; see album-recommender/README.md)
+#
+# Needs the API key first, in /home/debian/vinyl/album-recommender/.env (see .env.example).
+#
+# Link and enable with:
+# % sudo ln -sf /home/debian/vinyl/album-recommender/setupfiles/album-recommender.service /etc/systemd/system/album-recommender.service
+# % sudo systemctl daemon-reload
+# % sudo systemctl enable album-recommender.service   # 'linked' won't auto-start on boot; enable creates the wants symlink
+#
+# Start:
+# % sudo systemctl start album-recommender.service
+#
+# Restart (after a git pull, or a change to .env):
+# % sudo systemctl restart album-recommender.service
+#
+# View journal:
+# % journalctl -u album-recommender.service --no-pager | less
+
+[Unit]
+Description=Vinyl album recommender (asks Claude Haiku)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=debian
+WorkingDirectory=/home/debian/vinyl/album-recommender
+EnvironmentFile=/home/debian/vinyl/album-recommender/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node main.mjs
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

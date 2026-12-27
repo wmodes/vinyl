@@ -4,6 +4,20 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- "Recommended albums" on the home page: albums to try, picked by Claude Haiku from the record you
+  played last and the ones you play most. Each brings up to three: a classic in the same genre,
+  another by someone else, and one from a different genre. Albums you have played, repeats, and
+  albums not on Spotify are left out. Settings: `recommenderAddress`, `recommenderTimeoutSeconds`
+  and the `recommended...` ones in `js/config.js`.
+- The album recommender (`album-recommender/`), the small service that asks Haiku. It is sent an
+  album and its artist, and nothing about the listener. `dev/album-recommender.mjs` runs it on
+  your own computer without an API key.
+
+### Changed
+- "Other albums" shows only when there is nothing to recommend.
+- Choosing an album in Browse goes to the home page, where the record is on the turntable.
+
 ## [v1.5.3] - 2026-12-27
 
 ### Changed

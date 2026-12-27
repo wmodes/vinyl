@@ -7,7 +7,7 @@
  * played yet, see a welcome instead; they can close it, and it stays closed on later visits
  * (remembered in the storage it is handed).
  *
- * The rows come from elsewhere (RecordKeeper, OtherAlbumsFinder); this class only shows them.
+ * The rows come from elsewhere (RecordKeeper, RecommendedAlbumsFinder, OtherAlbumsFinder); this class only shows them.
  *
  * Usable in the browser as a plain script (defines the global HomePanel) and in Node for tests
  * (module.exports).
@@ -33,6 +33,8 @@ class HomePanel {
    * @param {AlbumGrid} options.recentsGrid Shows "Recents".
    * @param {HTMLElement} options.jumpBackIn The "Jump back in" section.
    * @param {AlbumGrid} options.jumpBackInGrid Shows "Jump back in".
+   * @param {HTMLElement} options.recommended The "Recommended albums" section.
+   * @param {AlbumGrid} options.recommendedGrid Shows "Recommended albums".
    * @param {HTMLElement} options.otherAlbums The "Other albums" section.
    * @param {AlbumGrid} options.otherAlbumsGrid Shows "Other albums".
    * @param {HTMLElement} options.welcome The welcome for new listeners.
@@ -48,7 +50,7 @@ class HomePanel {
    */
   constructor({
     greeting, greetingBox, turntableCard, recents, recentsGrid, jumpBackIn, jumpBackInGrid,
-    otherAlbums, otherAlbumsGrid,
+    recommended, recommendedGrid, otherAlbums, otherAlbumsGrid,
     welcome, welcomeCloser, storage, greetings, labels, onPick, coverColors, titleSizeStepsChars,
     spotifyAlbumAddress,
     now = () => new Date(), setTimer = (fn, ms) => setTimeout(fn, ms),
@@ -68,6 +70,8 @@ class HomePanel {
     this.recentsGrid = recentsGrid;
     this.jumpBackIn = jumpBackIn;
     this.jumpBackInGrid = jumpBackInGrid;
+    this.recommended = recommended;
+    this.recommendedGrid = recommendedGrid;
     this.otherAlbums = otherAlbums;
     this.otherAlbumsGrid = otherAlbumsGrid;
     this.welcome = welcome;
@@ -110,6 +114,17 @@ class HomePanel {
     this.jumpBackInGrid.show(jumpBackIn);
     HomePanel.reveal(this.jumpBackIn, jumpBackIn.length > 0);
     HomePanel.reveal(this.welcome, !hasHistory && !this.welcomeClosed);
+  }
+
+  /**
+   * Show the "Recommended albums" row (it arrives later than the rest: the recommender and
+   * Spotify are asked for it).
+   *
+   * @param {Album[]} albums
+   */
+  showRecommended(albums) {
+    this.recommendedGrid.show(albums);
+    HomePanel.reveal(this.recommended, albums.length > 0);
   }
 
   /**

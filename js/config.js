@@ -93,7 +93,7 @@ const VINYL_SETTINGS = {
   coverColorPlain: '#535353',
 
   // How many albums the home page's "Other albums" row holds (other albums by the artists you
-  // played lately). Higher asks Spotify about more artists. From 1 to 50.
+  // played lately; shown only when there is nothing to recommend). Higher asks Spotify about more artists. From 1 to 50.
   otherAlbumsCount: 10,
 
   // How many of Spotify's search results for each artist "Other albums" looks at. Search ranks
@@ -102,6 +102,36 @@ const VINYL_SETTINGS = {
   // in the results are dropped. Spotify gives 10 per request, so each 10 costs one more request
   // per artist, once per visit. From 1 to 200.
   artistAlbumsLookedAtCount: 30,
+
+  // Where the album recommender answers (our own small service, in album-recommender/). It is
+  // sent the title and artist of albums played, and nothing about the listener.
+  recommenderAddress: 'https://modes.io/vinyl-recommender/picks',
+
+  // How long to wait for the recommender's answer about one album. Higher waits longer for a
+  // slow answer; lower does without it sooner, and shows "Other albums" sooner when there is
+  // nothing to recommend. From 1 to 600.
+  recommenderTimeoutSeconds: 20,
+
+  // How many albums the home page's "Recommended albums" row holds. From 1 to 50.
+  recommendedAlbumsCount: 10,
+
+  // How many of the albums you have played the recommendations come from: the one you played
+  // last, then the most played, and between equals the most recent. Each brings up to 3. Higher mixes in more listening; a first visit then asks more questions at
+  // once, and must stay under the recommender's visitorRequestsPerHour. From 1 to 200.
+  recommendedFromCount: 10,
+
+  // How many days the recommendations for an album are kept in your browser. The recommender
+  // keeps its own answers too (answerKeptDays). Higher asks less; lower brings fresh ones
+  // sooner. From 0 to 365.
+  recommendedKeptDays: 7,
+
+  // How many of Spotify's search results are looked through for a recommended album. Higher
+  // finds buried ones; each 10 costs one more request. From 1 to 50.
+  recommendedResultsLookedAtCount: 10,
+
+  // How alike a recommended title and Spotify's must be, 100 being the same. Lower forgives more
+  // misspelling but may take the wrong album; higher drops albums over small slips. From 1 to 100.
+  recommendedTitleMatchPercent: 85,
 
   // The home page greeting by time of day: the first entry whose hour (0 to 24) the clock has
   // not reached yet. Add or reword entries freely.
@@ -448,6 +478,13 @@ class VinylSettingsChecker {
     coverColorPlain: '#535353',
     otherAlbumsCount: 10,
     artistAlbumsLookedAtCount: 30,
+    recommenderAddress: 'https://modes.io/vinyl-recommender/picks',
+    recommenderTimeoutSeconds: 20,
+    recommendedAlbumsCount: 10,
+    recommendedFromCount: 10,
+    recommendedKeptDays: 7,
+    recommendedResultsLookedAtCount: 10,
+    recommendedTitleMatchPercent: 85,
     greetings: [
       { beforeHour: 12, text: 'Good morning' },
       { beforeHour: 18, text: 'Good afternoon' },
@@ -623,6 +660,13 @@ class VinylSettingsChecker {
       }),
       otherAlbumsCount: whole('otherAlbumsCount', 1, 50),
       artistAlbumsLookedAtCount: whole('artistAlbumsLookedAtCount', 1, 200),
+      recommenderAddress: text('recommenderAddress'),
+      recommenderTimeoutSeconds: whole('recommenderTimeoutSeconds', 1, 600),
+      recommendedAlbumsCount: whole('recommendedAlbumsCount', 1, 50),
+      recommendedFromCount: whole('recommendedFromCount', 1, 200),
+      recommendedKeptDays: whole('recommendedKeptDays', 0, 365),
+      recommendedResultsLookedAtCount: whole('recommendedResultsLookedAtCount', 1, 50),
+      recommendedTitleMatchPercent: whole('recommendedTitleMatchPercent', 1, 100),
       greetings: VinylSettingsChecker.checkGreetings(raw.greetings),
       playerName: text('playerName'),
       spotifyAlbumAddress: text('spotifyAlbumAddress'),

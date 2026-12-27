@@ -1,0 +1,20 @@
+# Caddy rules for Vinyl's album recommender: https://modes.io/vinyl-recommender/picks
+#
+# These are rules for inside a site's block, not a site of their own. Do NOT link this file into
+# /etc/caddy/sites/. Add this line inside the modes.io { } block in /etc/caddy/sites/modes.io.caddy:
+#   import /home/debian/vinyl/album-recommender/setupfiles/album-recommender.caddy
+#
+# Check the whole config BEFORE reloading (other sites share this Caddy):
+# % sudo caddy validate --config /etc/caddy/Caddyfile
+#
+# Reload (graceful; never restart while other sites are live):
+# % sudo systemctl reload caddy
+#
+# This clone must stay where it is: without this file Caddy can't load its config, for any site.
+#
+# The port is listenPort in album-recommender/config.mjs. Caddy passes on each visitor's address,
+# which the hourly limit goes by. handle_path takes /vinyl-recommender off, so the service sees /picks.
+
+handle_path /vinyl-recommender/* {
+	reverse_proxy 127.0.0.1:8787
+}

@@ -53,7 +53,10 @@ for the album and put back after.
   `HomePanel` (the home page's shelf), `PanelSwitcher`, `ControlButtons`, built with `DomBuilder`;
   `DeckMover` puts the turntable beside the home page's card, small, or in the Turntable panel;
   `RecordKeeper` remembers recent albums, "Jump back in" (throwbacks) and play counts;
-  `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row; `BrowsePanel` shows
+  `RecommendedAlbumsFinder` finds the "Recommended albums" row (`RecommenderClient` asks the album
+  recommender, `AlbumMatcher` finds its picks on Spotify, `RecommendedAlbumsKeeper` keeps them, and
+  `RecommendedAlbumsDealer` deals the row); when there is nothing to recommend,
+  `OtherAlbumsFinder` and `OtherAlbumsDealer` choose the "Other albums" row instead; `BrowsePanel` shows
   past searches (kept by `SearchKeeper`) or a search's results; `Album` is one album.
 - The Turntable panel: `TurntableView` draws the deck from above, with the album's record on
   the platter; `PlatterMotor` turns the platter, `PlatterRim` streaks its strobe dots as it
@@ -71,7 +74,9 @@ for the album and put back after.
 Add `?debug` to the player's address (`app.html?debug`) for a log panel on the right: what the
 turntable and the player do, the sounds, the buttons pressed, and any warnings and errors.
 
-It is a static site with no server: everything runs in the browser.
+It is a static site: everything runs in the browser, except the recommendations, which come from a
+small service of its own ([album-recommender/](album-recommender/README.md)). Without it, Vinyl
+works as ever and shows "Other albums".
 
 ## Testing
 
@@ -81,6 +86,9 @@ runs the tests, one file per class (Node 22 or later; no dependencies). To try t
 locally, serve the folder on the loopback address and open http://127.0.0.1:8000/ :
 
     python3 -m http.server 8000 --bind 127.0.0.1
+
+For recommendations too, run `node dev/album-recommender.mjs` beside it, with `recommenderAddress`
+in `js/config.js` set to `http://127.0.0.1:8787/picks`.
 
 Testbenches in `dev/`, built on the app's own settings and classes (served the same way):
 

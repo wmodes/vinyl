@@ -3,3 +3,8 @@ CLAUDE.md
 .DS_Store
 # Photoshop working files stay local; the exported PNGs are what the pages use.
 *.psd
+# The album recommender's installed parts and the answers it keeps.
+node_modules/
+album-recommender/answers.json*
+# Its API key.
+.env
