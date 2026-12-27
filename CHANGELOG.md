@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.6.0] - 2026-12-27
+
 ### Added
 - "Recommended albums" on the home page: albums to try, picked by Claude Haiku from the record you
   played last and the ones you play most. Each brings up to three: a classic in the same genre,
@@ -444,6 +446,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.6.0]: https://github.com/wmodes/vinyl/releases/tag/v1.6.0
 [v1.5.3]: https://github.com/wmodes/vinyl/releases/tag/v1.5.3
 [v1.5.2]: https://github.com/wmodes/vinyl/releases/tag/v1.5.2
 [v1.5.1]: https://github.com/wmodes/vinyl/releases/tag/v1.5.1
