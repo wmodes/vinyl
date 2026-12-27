@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.8.0] - 2026-12-27
+
 ### Added
 - The needle follows music paused or started again from another Spotify device, such as your phone:
   it lifts, or drops quickly to catch up with the music. Music moved to another device lifts the
@@ -492,6 +494,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.8.0]: https://github.com/wmodes/vinyl/releases/tag/v1.8.0
 [v1.7.1]: https://github.com/wmodes/vinyl/releases/tag/v1.7.1
 [v1.7.0]: https://github.com/wmodes/vinyl/releases/tag/v1.7.0
 [v1.6.0]: https://github.com/wmodes/vinyl/releases/tag/v1.6.0
