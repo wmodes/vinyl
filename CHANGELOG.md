@@ -4,6 +4,18 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.5.3] - 2026-12-27
+
+### Changed
+- The welcome is shorter: it says to search for an album, put it on and stay for both sides, and
+  leaves the buttons, the recents and the crackle to be discovered. It no longer describes the
+  wide layout ("on the left"), which was wrong on phones.
+
+### Fixed
+- On phones the welcome and sign-in boxes fill the column, with a small gutter; they kept the
+  wide layout's side margins, which pinched them and ran the welcome's title into its close
+  button.
+
 ## [v1.5.2] - 2026-12-24
 
 ### Added
@@ -418,6 +430,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.5.3]: https://github.com/wmodes/vinyl/releases/tag/v1.5.3
 [v1.5.2]: https://github.com/wmodes/vinyl/releases/tag/v1.5.2
 [v1.5.1]: https://github.com/wmodes/vinyl/releases/tag/v1.5.1
 [v1.5]: https://github.com/wmodes/vinyl/releases/tag/v1.5

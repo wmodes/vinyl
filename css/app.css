@@ -1548,6 +1548,12 @@ body.signed-out #right-panel {
     display: none;
   }
 
+  /* The welcome and sign-in boxes take the column's width, with only a small gutter from
+     the screen edge (the 50px side margins would look pinched in a phone-width column). */
+  .message-box {
+    margin: 0 12px;
+  }
+
   /* The card's Spotify logo drops to its own line, under the artist line, at the left. */
   .turntable-card-meta {
     flex-wrap: wrap;
