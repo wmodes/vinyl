@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.7.0] - 2026-12-27
+
 ### Added
 - Records are turned over. At the end of a side the needle rides the run-out and lifts, the arm
   goes home, the record is flipped toward you, and the next side plays by itself. Albums of two or
@@ -473,6 +475,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.7.0]: https://github.com/wmodes/vinyl/releases/tag/v1.7.0
 [v1.6.0]: https://github.com/wmodes/vinyl/releases/tag/v1.6.0
 [v1.5.3]: https://github.com/wmodes/vinyl/releases/tag/v1.5.3
 [v1.5.2]: https://github.com/wmodes/vinyl/releases/tag/v1.5.2
