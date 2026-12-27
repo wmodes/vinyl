@@ -172,7 +172,7 @@ const VINYL_SETTINGS = {
   // Music paused or moved to another device from outside this page (your phone, say) lifts the
   // needle once it has held this long. Spotify may report a short pause between songs: lower, and
   // the needle may jump at one; higher, and it is slower to follow. From 0 to 10.
-  outsidePauseWaitSeconds: 1,
+  outsidePauseWaitSeconds: 0.2,
   // Music started again from outside lowers the needle once it has held this long. It is playing
   // meanwhile, so higher and the music leads the needle by more; lower, and a late report that the
   // music still plays, just after a pause, may drop the needle. From 0 to 10.
@@ -577,7 +577,7 @@ class VinylSettingsChecker {
     playerReadyTimeoutSeconds: 15,
     needleDropDelaySeconds: 2,
     albumEndLeadMilliseconds: 500,
-    outsidePauseWaitSeconds: 1,
+    outsidePauseWaitSeconds: 0.2,
     outsideResumeWaitSeconds: 0,
     settingsConfirmSeconds: 3,
     showNextTrackButton: true,

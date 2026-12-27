@@ -149,7 +149,7 @@ test('the place: counted on while the music runs, and kept from when it left', (
 
 test('a bad wait falls back with a warning; strict raises', (t) => {
   const warn = t.mock.method(console, 'warn', () => {});
-  for (const [name, fallback] of [['pauseSettleMs', 1000], ['resumeSettleMs', 0]]) {
+  for (const [name, fallback] of [['pauseSettleMs', 200], ['resumeSettleMs', 0]]) {
     assert.equal(makeWatcher({ [name]: -1 }).watcher[name], fallback);
     assert.match(warn.mock.calls.at(-1).arguments[0], new RegExp(name));
     assert.throws(() => makeWatcher({ [name]: 10001, strict: true }), TypeError);

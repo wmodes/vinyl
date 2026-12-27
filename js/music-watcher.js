@@ -35,7 +35,7 @@ class MusicWatcher {
     strict = false,
   }) {
     this.pauseSettleMs = ValueCheck.wholeNumber(pauseSettleMs, {
-      name: 'MusicWatcher pauseSettleMs', min: 0, max: 10000, fallback: 1000, strict,
+      name: 'MusicWatcher pauseSettleMs', min: 0, max: 10000, fallback: 200, strict,
     });
     this.resumeSettleMs = ValueCheck.wholeNumber(resumeSettleMs, {
       name: 'MusicWatcher resumeSettleMs', min: 0, max: 10000, fallback: 0, strict,

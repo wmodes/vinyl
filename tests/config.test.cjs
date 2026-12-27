@@ -234,7 +234,7 @@ test('a missing or blank message takes its default', (t) => {
 
 test('the waits for outside control: from 0 to 10 seconds', (t) => {
   t.mock.method(console, 'warn', () => {});
-  for (const [key, fallback] of [['outsidePauseWaitSeconds', 1], ['outsideResumeWaitSeconds', 0]]) {
+  for (const [key, fallback] of [['outsidePauseWaitSeconds', 0.2], ['outsideResumeWaitSeconds', 0]]) {
     const wait = (value) => VinylSettingsChecker.check({ ...VINYL_SETTINGS, [key]: value })[key];
     assert.deepEqual([wait(0), wait(2.5), wait(10)], [0, 2.5, 10]);
     assert.deepEqual([wait(-0.1), wait(10.1), wait('x')], [fallback, fallback, fallback]);
