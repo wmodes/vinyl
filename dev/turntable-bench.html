@@ -16,7 +16,8 @@
   "play it" plays the album picked (the first goes onto an empty platter; the one that is on
   already is turned back to side one); "next track" skips ahead a track, as the
   control bar's button does (from a side's last song it changes the side); "previous track" goes
-  back one; "skip to the end of the side" jumps to the side's last few seconds.
+  back one; the phone's buttons pause and play the music from outside the page, or move it to the
+  phone (press resume to bring it back); "skip to the end of the side" jumps to the side's last few seconds.
   Open http://127.0.0.1:8000/dev/turntable-bench.html with the repo served from its root.
 -->
 <link rel="stylesheet" href="../css/app.css">
@@ -37,6 +38,9 @@
   <button id="previousTrack">previous track</button>
   <button id="nextTrack">next track</button>
   <button id="end">skip to the end of the side</button>
+  phone: <button id="phonePause">pause</button>
+  <button id="phonePlay">play</button>
+  <button id="phoneTake">play it there</button>
   each track <select id="length"><option value="8" selected>8 s</option><option value="20">20 s</option><option value="60">1 min</option><option value="600">10 min</option></select>
   <span id="state"></span>
 </div>
@@ -49,6 +53,7 @@
 <script src="../js/playback-settings.js"></script>
 <script src="../js/playback-settings-keeper.js"></script>
 <script src="../js/album-end-guard.js"></script>
+<script src="../js/music-watcher.js"></script>
 <script src="../js/album-timeline.js"></script>
 <script src="../js/side-divider.js"></script>
 <script src="../js/album-sides.js"></script>
@@ -92,13 +97,14 @@
   // A pretend Spotify player: plays the album's tracks in silence, and reports on starting,
   // pausing, resuming and changing track, as the Spotify player does.
   const player = {
-    deviceId: 'bench', listeners: [], tracks: [], startedAt: 0, positionMs: 0, paused: true, trackIndex: -1,
+    deviceId: 'bench', away: false, listeners: [], tracks: [], startedAt: 0, positionMs: 0, paused: true, trackIndex: -1,
     onStateChange(fn) { this.listeners.push(fn); return () => {}; },
     connect: async () => 'bench',
     waitForState: async () => null,
     async currentState() { return this.state(); },
     async pause() { if (!this.paused) { this.positionMs = this.elapsedMs(); this.paused = true; this.report(); } return true; },
-    async resume() { if (this.paused && this.tracks.length) { this.startedAt = performance.now(); this.paused = false; this.report(); } return true; },
+    leave() { this.pause(); this.away = true; this.listeners.forEach((fn) => fn(null)); },   // to another device
+    async resume() { if (!this.away && this.paused && this.tracks.length) { this.startedAt = performance.now(); this.paused = false; this.report(); } return true; },
     async nextTrack() {   // on to the next track's start, as Spotify does
       const at = this.where();
       if (!at || at.index >= this.tracks.length - 1) { return true; }
@@ -110,8 +116,8 @@
       if (at) { this.goTo(Math.max(0, at.index - 1)); }
       return true;
     },
-    goTo(index) {
-      this.positionMs = this.tracks.slice(0, index).reduce((sum, t) => sum + t.seconds * 1000, 0);
+    goTo(index, intoMs = 0) {
+      this.positionMs = this.tracks.slice(0, index).reduce((sum, t) => sum + t.seconds * 1000, intoMs);
       this.startedAt = performance.now();
       this.trackIndex = index;
       this.report();
@@ -127,14 +133,19 @@
       return null;
     },
     state() {
-      const at = this.where();
+      const at = this.away ? null : this.where();
       return at && {
         paused: this.paused, position: Math.round(at.positionMs), duration: at.track.seconds * 1000,
         track_window: { current_track: { uri: at.track.uri, name: at.track.name } },
       };
     },
     report() { const state = this.state(); if (state) { this.listeners.forEach((fn) => fn(state)); } },
-    play(tracks, uri) { this.tracks = tracks; this.paused = false; this.goTo(Math.max(0, tracks.findIndex((t) => t.uri === uri))); },
+    play(tracks, uri, positionMs) {
+      this.tracks = tracks;
+      this.paused = false;
+      this.away = false;
+      this.goTo(Math.max(0, tracks.findIndex((t) => t.uri === uri)), positionMs);
+    },
     skipToEndOfSide() {
       const sides = divider.divide(this.tracks);
       const current = this.where().track;
@@ -157,7 +168,7 @@
     getAlbumTracks: async (albumId) => tracksOf(albumId),
     getPlaybackState: async () => null,
     transferPlayback: async () => true,
-    playAlbum: async (albumId, deviceId, uri) => { player.play(tracksOf(albumId), uri); return true; },
+    playAlbum: async (albumId, deviceId, uri, positionMs) => { player.play(tracksOf(albumId), uri, positionMs); return true; },
     getAlbum: async (albumId) => ({
       label: ALBUMS.find((a) => a.id === albumId).label,
       tracks: { items: tracksOf(albumId).map((t) => ({ name: t.name, duration_ms: t.seconds * 1000 })) },
@@ -178,11 +189,18 @@
     leadMs: c.albumEndLeadMilliseconds, pause: () => player.pause(), onEnd: (reason, uris) => turntable.albumEnded(reason, uris),
   });
   player.onStateChange((state) => guard.update(state));
+  const watcher = new MusicWatcher({
+    pauseSettleMs: Math.round(c.outsidePauseWaitSeconds * 1000),
+    resumeSettleMs: Math.round(c.outsideResumeWaitSeconds * 1000),
+    onChange: (playing) => turntable.musicChanged(playing),
+  });
+  player.onStateChange((state) => watcher.update(state));
   const armTiming = new ArmTiming({
-    liftSeconds: c.armLiftSeconds, lowerSeconds: c.armLowerSeconds, swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
+    liftSeconds: c.armLiftSeconds, lowerSeconds: c.armLowerSeconds, quickLowerSeconds: c.armQuickLowerSeconds,
+    swingSeconds: c.armSwingSeconds, hoverSeconds: c.armHoverSeconds,
   });
   turntable = new Turntable({
-    device: player, api, guard, settingsKeeper, sounds, armTiming, divider, platterSpinUpSeconds: c.platterSpinUpSeconds,
+    device: player, api, guard, watcher, settingsKeeper, sounds, armTiming, divider, platterSpinUpSeconds: c.platterSpinUpSeconds,
     needleDropDelayMs: Math.round(c.needleDropDelaySeconds * 1000), settingsWaitMs: 1000,
     scratchOnNext: false, scratchOnPrevious: false,
   });
@@ -247,6 +265,9 @@
   document.getElementById('nextTrack').onclick = () => { press(); turntable.nextTrack(); };
   document.getElementById('previousTrack').onclick = () => { turntable.previousTrack(); };
   document.getElementById('resume').onclick = () => { press(); turntable.resume(); };
+  document.getElementById('phonePause').onclick = () => { press(); player.pause(); };
+  document.getElementById('phonePlay').onclick = () => { press(); player.resume(); };
+  document.getElementById('phoneTake').onclick = () => { press(); player.leave(); };
   document.getElementById('startStop').onclick = () => { press(); turntable.startStop(); };
   document.getElementById('end').onclick = () => {
     if (turntable.status() === Turntable.STATUS.PLAYING) { press(); player.skipToEndOfSide(); }

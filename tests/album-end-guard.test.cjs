@@ -213,3 +213,12 @@ test('an end says which track was playing, by all its URIs', () => {
   guard.update(state('stray', { linkedFrom: 'd' }));
   assert.deepEqual(record.endedOn, ['stray', 'd']);
 });
+
+test('music gone to another device: the last track\'s pause is disarmed', () => {
+  const { guard, live } = makeGuard();
+  guard.watch(['c']);
+  guard.update(state('c'));
+  assert.equal(live().length, 1);
+  guard.update(null);
+  assert.equal(live().length, 0);
+});

@@ -48,7 +48,8 @@ for the album and put back after.
   checked when loaded.
 - The record: `Turntable` (plays one album as records, side by side), `SideDivider` (divides
   its songs into sides), `AlbumSides` (which songs are on which side), `AlbumEndGuard` (stops at
-  each side's end, before Spotify plays on), `PlaybackSettingsKeeper` and `PlaybackSettings` (the listener's
+  each side's end, before Spotify plays on), `MusicWatcher` (notices the music paused, started or
+  moved from another device), `PlaybackSettingsKeeper` and `PlaybackSettings` (the listener's
   shuffle and repeat), `SoundEffects` (the needle, scratch and crackle sounds).
 - Spotify: `SpotifyAuthenticator` (sign-in and tokens), `SignInGuard` (asks signed-out visitors to
   sign in), `SpotifyApiClient` (Web API requests), `SpotifyPlaybackDevice` (the page as a player).

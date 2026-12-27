@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const ArmTiming = require('../js/arm-timing.js');
 
-const TIMES = { liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.5 };
+const TIMES = { liftSeconds: 0.4, lowerSeconds: 1, quickLowerSeconds: 0.15, swingSeconds: 1.2, hoverSeconds: 0.5 };
 
 test('the times are kept, frozen; cueing is the lift and the swing', () => {
   const timing = new ArmTiming(TIMES);
@@ -34,5 +34,5 @@ test('a bad timing is never made', () => {
 
 test('the fallback is a frozen timing with the shipped times', () => {
   assert.ok(ArmTiming.FALLBACK instanceof ArmTiming);
-  assert.deepEqual({ ...ArmTiming.FALLBACK }, { liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.4 });
+  assert.deepEqual({ ...ArmTiming.FALLBACK }, { liftSeconds: 0.4, lowerSeconds: 1, quickLowerSeconds: 0.15, swingSeconds: 1.2, hoverSeconds: 0.4 });
 });

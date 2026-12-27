@@ -54,14 +54,17 @@ class ToneArm {
    * Set the needle down where the arm is (the cue lever down). A swing under way finishes first,
    * so an arm cued over the first groove is set down on it, not a hair short of it (off the
    * record, where it would not track).
+   *
+   * @param {object} [options]
+   * @param {boolean} [options.quickly=false] Drop it, to catch up with music already playing.
    */
-  lower() {
+  lower({ quickly = false } = {}) {
     const swing = this.moves.length > 0 && this.moves[0].kind === 'swing' ? this.moves[0] : null;
     if (swing) {
-      this.moves = [swing, { kind: 'raise', to: 0 }];   // the swing carries on from where it is
+      this.moves = [swing, { kind: 'raise', to: 0, quickly }];   // the swing carries on from where it is
       return;
     }
-    this.plan([{ kind: 'raise', to: 0 }]);
+    this.plan([{ kind: 'raise', to: 0, quickly }]);
   }
 
   /** Raise the arm, let it hang a moment, swing it home and set it on its rest. */
@@ -162,7 +165,9 @@ class ToneArm {
     if (move.kind === 'swing') {
       return move.to === from ? 0 : this.timing.swingSeconds;
     }
-    return (move.to > from ? this.timing.liftSeconds : this.timing.lowerSeconds) * Math.abs(move.to - from);
+    const { liftSeconds, lowerSeconds, quickLowerSeconds } = this.timing;
+    const down = move.quickly ? quickLowerSeconds : lowerSeconds;
+    return (move.to > from ? liftSeconds : down) * Math.abs(move.to - from);
   }
 
   /** @returns {boolean} Whether the arm is over the grooves. */

@@ -171,11 +171,18 @@ class VinylApp {
       onEnd: (reason, trackUris) => this.turntable.albumEnded(reason, trackUris),
     });
     this.device.onStateChange((state) => guard.update(state));
+    const watcher = new MusicWatcher({
+      pauseSettleMs: Math.round(config.outsidePauseWaitSeconds * 1000),
+      resumeSettleMs: Math.round(config.outsideResumeWaitSeconds * 1000),
+      onChange: (playing) => this.turntable.musicChanged(playing),
+    });
+    this.device.onStateChange((state) => watcher.update(state));
     // The tone arm's times, shared by the turntable (which times the needle sounds by them) and
     // the arm in the view (which moves by them).
     this.armTiming = new ArmTiming({
       liftSeconds: config.armLiftSeconds,
       lowerSeconds: config.armLowerSeconds,
+      quickLowerSeconds: config.armQuickLowerSeconds,
       swingSeconds: config.armSwingSeconds,
       hoverSeconds: config.armHoverSeconds,
     });
@@ -185,6 +192,7 @@ class VinylApp {
       device: this.device,
       api: this.api,
       guard,
+      watcher,
       settingsKeeper,
       sounds: this.sounds,
       armTiming: this.armTiming,

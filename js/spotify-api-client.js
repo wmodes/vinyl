@@ -229,9 +229,10 @@ class SpotifyApiClient {
    * @param {string} deviceId
    * @param {string} [firstTrackUri] The track to start at (the first playable one); without it,
    *   the album's first track, which Spotify refuses when that track cannot be played.
+   * @param {number} [positionMs=0] How far into that track to start.
    * @returns {Promise<boolean>} Whether Spotify accepted.
    */
-  async playAlbum(albumId, deviceId, firstTrackUri) {
+  async playAlbum(albumId, deviceId, firstTrackUri, positionMs = 0) {
     if (!this.isId(albumId, 'album ID') || !this.isDeviceId(deviceId)) {
       return false;
     }
@@ -239,7 +240,7 @@ class SpotifyApiClient {
     const reply = await this.request('PUT', `/me/player/play?device_id=${encodeURIComponent(deviceId)}`, {
       context_uri: `spotify:album:${albumId}`,
       offset: startsAtUri ? { uri: firstTrackUri } : { position: 0 },
-      position_ms: 0,
+      position_ms: Number.isFinite(positionMs) && positionMs > 0 ? Math.round(positionMs) : 0,
     });
     return reply.ok;
   }

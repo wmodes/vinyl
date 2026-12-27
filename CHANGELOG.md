@@ -4,6 +4,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- The needle follows music paused or started again from another Spotify device, such as your phone:
+  it lifts, or drops quickly to catch up with the music. Music moved to another device lifts the
+  needle too, and Play brings it back to this page, from where the record was left (`MusicWatcher`).
+  Settings: `outsidePauseWaitSeconds`, `outsideResumeWaitSeconds`, `armQuickLowerSeconds`.
+- The turntable bench has buttons for a pretend phone: pause, play, and play it there.
+
+### Fixed
+- Music moved to another device during a side's last song is left alone when that side would have
+  ended, not stopped or brought back for the next side.
+
 ## [v1.7.1] - 2026-12-27
 
 ### Fixed

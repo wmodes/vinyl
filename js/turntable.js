@@ -28,6 +28,10 @@
  * needle-lift sound plays after the music, and the needle comes up and the crackle stops at
  * the lift sound's needleUpSeconds cue. The listener's settings are put back then.
  *
+ * The music can also be stopped and started from outside the page (a MusicWatcher notices and
+ * calls musicChanged()): the needle lifts and lowers to match. Music that has gone to another
+ * device is brought back by resume, from where the record was left.
+ *
  * Listeners hear about status changes (onChange), the tone arm's moves (onNeedle), the platter
  * starting and stopping by the Start/Stop button (onPlatter; it also turns from the arm's cue
  * until it goes home), records going on and off the platter and being turned over (onRecord), and
@@ -56,6 +60,7 @@ class Turntable {
   static NEEDLE = Object.freeze({
     CUEING: 'cueing',          // the arm lifts and swings over the first groove, where it hangs
     LOWERING: 'lowering',      // the cue lever is setting the needle down; it lands after lowerSeconds
+    LOWERING_QUICKLY: 'loweringQuickly',   // the same, to music already playing; lands after quickLowerSeconds
     LIFTING: 'lifting',        // the needle is leaving the record now (the arm stays over it)
     GOING_HOME: 'goingHome',   // the arm lifts, hangs, swings home and is set on its rest
   });
@@ -85,6 +90,8 @@ class Turntable {
    * @param {SpotifyApiClient} options.api The Web API.
    * @param {AlbumEndGuard} options.guard Watches for the album's end; wired to call
    *   albumEnded().
+   * @param {MusicWatcher} options.watcher Notices the music stopped or started from outside; wired
+   *   to call musicChanged().
    * @param {PlaybackSettingsKeeper} options.settingsKeeper Sets the listener's shuffle and repeat
    *   aside and puts them back.
    * @param {SoundEffects} options.sounds The turntable's sounds.
@@ -107,6 +114,7 @@ class Turntable {
     device,
     api,
     guard,
+    watcher,
     settingsKeeper,
     sounds,
     armTiming,
@@ -123,6 +131,7 @@ class Turntable {
     this.device = device;
     this.api = api;
     this.guard = guard;
+    this.watcher = watcher;
     this.settingsKeeper = settingsKeeper;
     this.sounds = sounds;
     this.armTiming = armTiming instanceof ArmTiming
@@ -372,7 +381,6 @@ class Turntable {
    * @param {string} deviceId
    */
   dropNeedle(album, deviceId) {
-    const run = this.run;
     const drop = this.sounds.choose('needleDrop');
     const lowerMs = Math.round(this.armTiming.lowerSeconds * 1000);
     const landsMs = drop ? Math.round(drop.needleLandsSeconds * 1000) : 0;
@@ -381,22 +389,37 @@ class Turntable {
       this.sounds.play(drop);
       const musicMs = drop ? Math.round(drop.musicStartsSeconds * 1000) : 0;
       const crackleMs = drop ? Math.round(drop.crackleStartsSeconds * 1000) : 0;
-      this.later(musicMs, async () => {
+      this.later(musicMs, () => {
         // Until now the guard has kept the side before from playing on; from here it watches this one.
         const trackUris = this.sides.trackUris(this.side);
         this.changingSide = false;
         this.guard.watch(trackUris);
         this.setStatus(Turntable.STATUS.PLAYING, album);
-        const started = await this.api.playAlbum(album.id, deviceId, trackUris[0]);
-        if (!started && run === this.run) {
-          this.cancelTimers();
-          this.guard.stopWatching();
-          this.sounds.stopCrackle();
-          this.fail(Turntable.PROBLEM.ALBUM_REFUSED);
-        }
+        this.startMusic(deviceId, trackUris[0], 0);
       });
       this.later(crackleMs, () => this.sounds.startCrackle());
     });
+  }
+
+  /**
+   * Have Spotify play the album in this page. If it will not, everything stops and the problem is
+   * reported.
+   *
+   * @param {string} deviceId
+   * @param {string} trackUri The track to start at.
+   * @param {number} positionMs How far into it.
+   * @returns {Promise<void>}
+   */
+  async startMusic(deviceId, trackUri, positionMs) {
+    const run = this.run;
+    this.watcher.asked(true);
+    const started = await this.api.playAlbum(this.currentAlbum.id, deviceId, trackUri, positionMs);
+    if (!started && run === this.run) {
+      this.cancelTimers();
+      this.guard.stopWatching();
+      this.sounds.stopCrackle();
+      this.fail(Turntable.PROBLEM.ALBUM_REFUSED);
+    }
   }
 
   /**
@@ -408,11 +431,31 @@ class Turntable {
     if (this.currentStatus !== Turntable.STATUS.PLAYING) {
       return false;
     }
+    this.raiseNeedle();
+    this.watcher.asked(false);
+    return this.device.pause();
+  }
+
+  /** The needle comes up and the crackle stops; the record is paused. */
+  raiseNeedle() {
     this.cancelTimers();   // a resume still waiting for the needle to land
     this.sounds.stopCrackle();
     this.setStatus(Turntable.STATUS.PAUSED, this.currentAlbum);
     this.tellNeedle(Turntable.NEEDLE.LIFTING);
-    return this.device.pause();
+  }
+
+  /**
+   * The music was stopped or started from outside this page: the needle follows it. Only while the
+   * record plays or is paused; at other times the turntable is seeing to the music itself.
+   *
+   * @param {boolean} playing Whether the music plays in this page now.
+   */
+  musicChanged(playing) {
+    if (!playing && this.currentStatus === Turntable.STATUS.PLAYING) {
+      this.raiseNeedle();
+    } else if (playing && this.currentStatus === Turntable.STATUS.PAUSED) {
+      this.lowerNeedle(() => {}, { quickly: true });   // the music is on already
+    }
   }
 
   /**
@@ -427,19 +470,47 @@ class Turntable {
     if (this.currentStatus !== Turntable.STATUS.PAUSED) {
       return false;
     }
+    this.lowerNeedle(() => this.resumeMusic());
+    return true;
+  }
+
+  /**
+   * Lower the needle, starting the platter first if it has stopped; the crackle starts as it lands.
+   *
+   * @param {Function} onLanded Called as it lands.
+   * @param {object} [options]
+   * @param {boolean} [options.quickly=false] Drop it, to catch up with music already playing.
+   */
+  lowerNeedle(onLanded, { quickly = false } = {}) {
     if (this.platterStopped) {
       this.startPlatter();
-      this.later(Math.round(this.platterSpinUpSeconds * 1000), () => this.resume());
-      return true;
+      this.later(Math.round(this.platterSpinUpSeconds * 1000), () => this.lowerNeedle(onLanded, { quickly }));
+      return;
     }
     this.sounds.unlock();
     this.setStatus(Turntable.STATUS.PLAYING, this.currentAlbum);
-    this.tellNeedle(Turntable.NEEDLE.LOWERING);
-    this.later(Math.round(this.armTiming.lowerSeconds * 1000), () => {
+    this.tellNeedle(quickly ? Turntable.NEEDLE.LOWERING_QUICKLY : Turntable.NEEDLE.LOWERING);
+    const seconds = quickly ? this.armTiming.quickLowerSeconds : this.armTiming.lowerSeconds;
+    this.later(Math.round(seconds * 1000), () => {
       this.sounds.startCrackle();
-      this.device.resume();
+      onLanded();
     });
-    return true;
+  }
+
+  /**
+   * Start the paused music again. If it has gone to another device since, it is brought back, from
+   * where it was last heard on this side (or the side's start, if it had left the side).
+   */
+  resumeMusic() {
+    if (!this.watcher.isAway()) {
+      this.watcher.asked(true);
+      this.device.resume();
+      return;
+    }
+    const place = this.watcher.place();
+    const sideUris = this.sides.trackUris(this.side);
+    const trackUri = place && sideUris.find((uri) => place.trackUris.includes(uri));
+    this.startMusic(this.device.deviceId, trackUri || sideUris[0], trackUri ? place.positionMs : 0);
   }
 
   /**
@@ -545,6 +616,7 @@ class Turntable {
     if (this.scratchOnNext) {
       this.sounds.play(this.sounds.choose('scratch'));
     }
+    this.watcher.asked(true);
     return this.device.nextTrack();
   }
 
@@ -564,8 +636,10 @@ class Turntable {
     const state = await this.device.currentState();
     const [firstUri] = this.sides.trackUris(this.side);
     if (this.side > 1 && AlbumEndGuard.currentUris(state).includes(firstUri)) {
-      return this.api.playAlbum(this.currentAlbum.id, this.device.deviceId, firstUri);
+      this.startMusic(this.device.deviceId, firstUri, 0);
+      return true;
     }
+    this.watcher.asked(true);
     return this.device.previousTrack();
   }
 

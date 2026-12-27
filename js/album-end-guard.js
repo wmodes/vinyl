@@ -116,6 +116,9 @@ class AlbumEndGuard {
    * @param {object|null} state The SDK's playback state.
    */
   update(state) {
+    if (!state) {
+      this.cancelTimer();   // the music has gone to another device: its end is not ours to time
+    }
     if (this.albumUris.size === 0 || !state || !state.track_window || !state.track_window.current_track) {
       return;
     }

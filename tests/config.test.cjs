@@ -86,10 +86,10 @@ test('arm settings out of range take their defaults', (t) => {
   t.mock.method(console, 'warn', () => {});
   const checked = VinylSettingsChecker.check({
     ...VINYL_SETTINGS, armLiftedGrowPercent: 21, armFirstGrooveDeg: -181, armLastGrooveDeg: 181,
-    armLiftSeconds: -0.1, armLowerSeconds: 10.1, armSwingSeconds: -1, armHoverSeconds: 11,
+    armLiftSeconds: -0.1, armLowerSeconds: 10.1, armQuickLowerSeconds: 10.1, armSwingSeconds: -1, armHoverSeconds: 11,
   });
   for (const key of ['armLiftedGrowPercent', 'armFirstGrooveDeg', 'armLastGrooveDeg', 'armLiftSeconds',
-    'armLowerSeconds', 'armSwingSeconds', 'armHoverSeconds']) {
+    'armLowerSeconds', 'armQuickLowerSeconds', 'armSwingSeconds', 'armHoverSeconds']) {
     assert.equal(checked[key], D[key], key);
   }
   assert.equal(VinylSettingsChecker.check({ ...VINYL_SETTINGS, armLiftedGrowPercent: 20 }).armLiftedGrowPercent, 20);
@@ -230,4 +230,13 @@ test('a missing or blank message takes its default', (t) => {
   assert.equal(checked.messages.playbackError, D.messages.playbackError);
   assert.equal(checked.messages.clickToPlay, D.messages.clickToPlay);
   assert.equal(checked.messages.premiumRequired, VINYL_SETTINGS.messages.premiumRequired);
+});
+
+test('the waits for outside control: from 0 to 10 seconds', (t) => {
+  t.mock.method(console, 'warn', () => {});
+  for (const [key, fallback] of [['outsidePauseWaitSeconds', 1], ['outsideResumeWaitSeconds', 0]]) {
+    const wait = (value) => VinylSettingsChecker.check({ ...VINYL_SETTINGS, [key]: value })[key];
+    assert.deepEqual([wait(0), wait(2.5), wait(10)], [0, 2.5, 10]);
+    assert.deepEqual([wait(-0.1), wait(10.1), wait('x')], [fallback, fallback, fallback]);
+  }
 });

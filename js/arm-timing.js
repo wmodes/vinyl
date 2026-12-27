@@ -14,12 +14,14 @@ class ArmTiming {
    * @param {object} times Seconds, each from 0 to 10.
    * @param {number} times.liftSeconds The cue lever raising the arm all the way.
    * @param {number} times.lowerSeconds The cue lever setting the needle down from all the way up.
+   * @param {number} times.quickLowerSeconds The same, when the music is on already and the needle
+   *   has to catch up with it.
    * @param {number} times.swingSeconds Swinging the raised arm between rest and record.
    * @param {number} times.hoverSeconds How long the raised arm hangs before it swings home.
    * @throws {TypeError} For a time that is missing or out of range: a bad timing is never made.
    */
-  constructor({ liftSeconds, lowerSeconds, swingSeconds, hoverSeconds }) {
-    const times = { liftSeconds, lowerSeconds, swingSeconds, hoverSeconds };
+  constructor({ liftSeconds, lowerSeconds, quickLowerSeconds, swingSeconds, hoverSeconds }) {
+    const times = { liftSeconds, lowerSeconds, quickLowerSeconds, swingSeconds, hoverSeconds };
     for (const [name, value] of Object.entries(times)) {
       if (!Number.isFinite(value) || value < 0 || value > ArmTiming.MAX_SECONDS) {
         throw new TypeError(`ArmTiming: ${name} must be a number of seconds from 0 to ${ArmTiming.MAX_SECONDS}`);
@@ -47,7 +49,9 @@ class ArmTiming {
 }
 
 /** The timing for an arm given a bad one (each user warns): the settings' shipped times. */
-ArmTiming.FALLBACK = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.4 });
+ArmTiming.FALLBACK = new ArmTiming({
+  liftSeconds: 0.4, lowerSeconds: 1, quickLowerSeconds: 0.15, swingSeconds: 1.2, hoverSeconds: 0.4,
+});
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = ArmTiming;

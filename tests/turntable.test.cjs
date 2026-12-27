@@ -10,6 +10,7 @@ globalThis.Album = require('../js/album.js');
 globalThis.PlaybackSettings = require('../js/playback-settings.js');
 globalThis.PlaybackSettingsKeeper = require('../js/playback-settings-keeper.js');
 globalThis.AlbumEndGuard = require('../js/album-end-guard.js');
+globalThis.MusicWatcher = require('../js/music-watcher.js');
 globalThis.AlbumTimeline = require('../js/album-timeline.js');
 globalThis.SideDivider = require('../js/side-divider.js');
 globalThis.AlbumSides = require('../js/album-sides.js');
@@ -31,7 +32,7 @@ const RECORD_VARIANTS = {
   recordLoad: { file: 'load', recordAppearsSeconds: 0.45, recordLandsSeconds: 1.0 },
   recordFlip: { file: 'flip', recordLiftsSeconds: 0.2, recordLandsSeconds: 1.8 },
 };
-const ARM_TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.4 });
+const ARM_TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, quickLowerSeconds: 0.15, swingSeconds: 1.2, hoverSeconds: 0.4 });
 // From choosing an album (set up at once here): the arm cues (lift and swing, 1.6 s), the needle
 // is lowered (1 s) with the drop sound started 0.6 s in so its thump (0.4 s) comes as it lands,
 // and the music starts 3.5 s into the sound.
@@ -96,8 +97,9 @@ function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS,
     getPlaybackState: async () => ({ shuffle_state: true, repeat_state: 'off' }),
     transferPlayback: async () => true,
     applySettings: async () => true,
-    playAlbum: async (albumId, deviceId, firstTrackUri) => {
+    playAlbum: async (albumId, deviceId, firstTrackUri, positionMs) => {
       log('music starts');
+      api.startedAtMs = positionMs;
       api.startedAt = firstTrackUri;
       return api.accepts;
     },
@@ -122,8 +124,16 @@ function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS,
     schedule: (fn, ms) => clock.schedule(fn, ms),
     cancel: (t) => clock.cancel(t),
   });
+  const watcher = new MusicWatcher({
+    pauseSettleMs: 1000,
+    resumeSettleMs: 200,
+    onChange: (playing) => turntable.musicChanged(playing),
+    now: () => clock.now,
+    schedule: (fn, ms) => clock.schedule(fn, ms),
+    cancel: (t) => clock.cancel(t),
+  });
   turntable = new Turntable({
-    device, api, guard, settingsKeeper, sounds,
+    device, api, guard, watcher, settingsKeeper, sounds,
     armTiming: ARM_TIMING,
     divider,
     platterSpinUpSeconds,
@@ -142,7 +152,8 @@ function makeTurntable({ recordSounds = false, recordVariants = RECORD_VARIANTS,
   turntable.onRecord((move, detail) => { log(`record ${move}`); records.push({ move, ...detail }); });
   const what = () => events.map((e) => e.what);
   const at = (name) => (events.filter((e) => e.what === name).at(-1) || {}).at;   // the latest
-  return { turntable, guard, clock, events, what, at, device, api, problems, records };
+  const hear = (s) => { guard.update(s); watcher.update(s); };   // a player report, as the app wires it
+  return { turntable, guard, hear, clock, events, what, at, device, api, problems, records };
 }
 
 /** An SDK-like state. */
@@ -1011,4 +1022,155 @@ test('next while the needle is still coming down on a side\'s last track: the ol
   await t.clock.advance(20000);
   assert.ok(!t.what().includes('music resumed'));
   assert.equal(t.api.startedAt, DOUBLE[2]);
+});
+
+//
+// The music stopped and started from outside the page (the listener's phone).
+//
+
+/** The double playing its first track, and heard to be. */
+async function playHeard() {
+  const t = await playDouble();
+  t.hear(state(DOUBLE[0], { position: 1000 }));
+  t.before = t.events.length;
+  t.new = () => t.what().slice(t.before);
+  return t;
+}
+
+test('paused from outside: the needle lifts and the crackle stops, with no pause sent', async () => {
+  const t = await playHeard();
+  t.hear(state(DOUBLE[0], { position: 5000, paused: true }));
+  await t.clock.advance(999);
+  assert.deepEqual(t.new(), []);
+  await t.clock.advance(1);
+  assert.deepEqual(t.new(), ['crackle off', 'needle lifting']);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED);
+});
+
+test('resumed from outside: the needle comes down and the crackle starts, with no resume sent', async () => {
+  const t = await playHeard();
+  t.hear(state(DOUBLE[0], { position: 5000, paused: true }));
+  await t.clock.advance(2000);
+  t.before = t.events.length;
+  t.hear(state(DOUBLE[0], { position: 5000 }));
+  await t.clock.advance(5000);
+  assert.deepEqual(t.new(), ['needle loweringQuickly', 'crackle on'], 'quickly: the music is on already');
+  assert.equal(t.at('crackle on') - t.at('needle loweringQuickly'), 150, 'as it lands');
+  assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING);
+});
+
+test('resumed from outside after Start/Stop: the platter starts first', async () => {
+  const t = await playHeard();
+  await t.turntable.startStop();
+  t.hear(state(DOUBLE[0], { position: 5000, paused: true }));
+  await t.clock.advance(3000);
+  t.before = t.events.length;
+  t.hear(state(DOUBLE[0], { position: 5000 }));
+  await t.clock.advance(5000);
+  assert.deepEqual(t.new(), ['platter starting', 'needle loweringQuickly', 'crackle on']);
+});
+
+test('pause and resume here are not taken for outside ones, however quick', async () => {
+  const t = await playHeard();
+  await t.turntable.pause();
+  t.hear(state(DOUBLE[0], { position: 5000, paused: true }));
+  await t.clock.advance(100);
+  await t.turntable.resume();
+  await t.clock.advance(1500);
+  t.hear(state(DOUBLE[0], { position: 5000 }));
+  await t.clock.advance(5000);
+  assert.deepEqual(t.new(), ['crackle off', 'needle lifting', 'music paused', 'needle lowering', 'crackle on', 'music resumed']);
+});
+
+test('gone to another device: the needle lifts; resume brings the music back from where it left', async () => {
+  const t = await playHeard();
+  t.hear(state(DOUBLE[1], { position: 30000 }));
+  await t.clock.advance(2000);
+  t.hear(null);
+  await t.clock.advance(60000);
+  assert.deepEqual(t.new(), ['crackle off', 'needle lifting'], 'and the side does not end meanwhile');
+  t.before = t.events.length;
+  await t.turntable.resume();
+  await t.clock.advance(1000);
+  assert.deepEqual(t.new(), ['needle lowering', 'crackle on', 'music starts']);
+  assert.equal(t.api.startedAt, DOUBLE[1]);
+  assert.equal(t.api.startedAtMs, 32000);
+});
+
+test('gone from a track that isn\'t on the side: resume starts the side', async () => {
+  const t = await playHeard();
+  t.hear(state(DOUBLE[0], { position: 30000, paused: true }));
+  await t.clock.advance(2000);
+  t.hear(state('spotify:track:other', { position: 9000, paused: true }));
+  t.hear(null);
+  await t.turntable.resume();
+  await t.clock.advance(1000);
+  assert.equal(t.api.startedAt, DOUBLE[0]);
+  assert.equal(t.api.startedAtMs, 0);
+});
+
+test('Spotify refusing to bring the music back is reported', async () => {
+  const t = await playHeard();
+  t.hear(null);
+  await t.clock.advance(1000);
+  t.api.accepts = false;
+  await t.turntable.resume();
+  await t.clock.advance(1000);
+  assert.deepEqual(t.problems, [Turntable.PROBLEM.ALBUM_REFUSED]);
+  assert.equal(t.turntable.status(), Turntable.STATUS.IDLE);
+  assert.equal(t.what().at(-1), 'needle goingHome');
+});
+
+test('while a side is changed, the music stopping is the turntable\'s own doing', async () => {
+  const t = await playHeard();
+  await playOut(t, DOUBLE[1]);
+  t.hear(state(DOUBLE[1], { position: 59500, paused: true }));
+  await t.clock.advance(20000);
+  assert.ok(!t.what().includes('needle lifting'));
+  assert.equal(t.api.startedAt, DOUBLE[2]);
+  t.hear(state(DOUBLE[2]));
+  t.hear(state(DOUBLE[2], { paused: true }));
+  await t.clock.advance(1000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED, 'and on the new side it is watched again');
+});
+
+test('a track slow to load after a skip does not lift the needle', async () => {
+  for (const skip of ['nextTrack', 'previousTrack']) {
+    const t = await playHeard();
+    await t.turntable[skip]();
+    t.hear(state(DOUBLE[1], { paused: true }));
+    await t.clock.advance(3000);
+    assert.equal(t.turntable.status(), Turntable.STATUS.PLAYING, skip);
+  }
+});
+
+test('the music stopping or starting means nothing with no record playing or paused', () => {
+  const t = makeTurntable();
+  t.turntable.musicChanged(true);
+  t.turntable.musicChanged(false);
+  assert.deepEqual(t.what(), []);
+  assert.equal(t.turntable.status(), Turntable.STATUS.IDLE);
+});
+
+test('paused from outside just after a resume here: the needle still lifts', async () => {
+  const t = await playHeard();
+  await t.turntable.pause();
+  t.hear(state(DOUBLE[0], { position: 5000, paused: true }));
+  await t.turntable.resume();
+  await t.clock.advance(1000);
+  t.hear(state(DOUBLE[0], { position: 5000 }));
+  await t.clock.advance(100);
+  t.hear(state(DOUBLE[0], { position: 5100, paused: true }));
+  await t.clock.advance(1000);
+  assert.equal(t.turntable.status(), Turntable.STATUS.PAUSED);
+});
+
+test('gone to another device before any music was heard here: resume starts the side', async () => {
+  const t = await playDouble();
+  await t.turntable.pause();
+  t.hear(null);
+  await t.turntable.resume();
+  await t.clock.advance(1000);
+  assert.equal(t.api.startedAt, DOUBLE[0]);
+  assert.equal(t.api.startedAtMs, 0);
 });

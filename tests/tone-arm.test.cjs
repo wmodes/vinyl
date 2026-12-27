@@ -8,7 +8,7 @@ globalThis.ValueCheck = require('../js/value-check.js');
 globalThis.ArmTiming = require('../js/arm-timing.js');
 const ToneArm = require('../js/tone-arm.js');
 
-const TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, swingSeconds: 1.2, hoverSeconds: 0.5 });
+const TIMING = new ArmTiming({ liftSeconds: 0.4, lowerSeconds: 1, quickLowerSeconds: 0.15, swingSeconds: 1.2, hoverSeconds: 0.5 });
 const SETTINGS = { firstGrooveDeg: 20, lastGrooveDeg: 40, timing: TIMING };
 const near = (actual, expected, what) => assert.ok(Math.abs(actual - expected) < 1e-9, `${what}: ${actual} is not ${expected}`);
 
@@ -210,4 +210,26 @@ test('bad settings fall back, each with a warning; strict raises', (t) => {
   near(arm.move(ArmTiming.FALLBACK.swingSeconds).angleDeg, 20.4, 'the default first groove, after the fallback swing');
   assert.throws(() => new ToneArm({ ...SETTINGS, timing: null, strict: true }), TypeError);
   assert.throws(() => new ToneArm({ ...SETTINGS, lastGrooveDeg: 181, strict: true }), TypeError);
+});
+
+test('lowered quickly, the needle lands in the quick time, and the next lowering is unhurried', () => {
+  const arm = new ToneArm(SETTINGS);
+  arm.cue();
+  arm.move(5);
+  arm.lower({ quickly: true });
+  assert.ok(arm.move(0.1).raised > 0);
+  near(arm.move(0.05).raised, 0, 'landed');
+  arm.lift();
+  arm.move(5);
+  arm.lower();
+  assert.ok(arm.move(0.5).raised > 0);
+});
+
+test('lowered quickly while still swinging: the swing finishes, then it drops', () => {
+  const arm = new ToneArm(SETTINGS);
+  arm.cue();
+  arm.move(1);
+  arm.lower({ quickly: true });
+  near(arm.move(0.6).raised, 1, 'still swinging');
+  near(arm.move(0.15).raised, 0, 'dropped');
 });

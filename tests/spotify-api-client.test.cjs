@@ -366,3 +366,12 @@ test('artistNames joins the artists\' names with commas, skipping any without a 
   assert.equal(SpotifyApiClient.artistNames(undefined), '');
   assert.equal(SpotifyApiClient.artistNames([]), '');
 });
+
+test('playAlbum starts as far into the track as it is told, in whole milliseconds; a bad place is its start', async () => {
+  for (const [given, sent] of [[32000.6, 32001], [-5, 0], [NaN, 0], ['7', 0]]) {
+    const fetchFn = fakeFetch({ status: 204 });
+    const { api } = makeClient({ fetchFn });
+    await api.playAlbum(ALBUM, 'dev1', 'spotify:track:abc', given);
+    assert.equal(fetchFn.calls[0].body.position_ms, sent);
+  }
+});

@@ -254,6 +254,8 @@ class TurntableView {
       this.arm.cue();
     } else if (move === N.LOWERING) {
       this.arm.lower();
+    } else if (move === N.LOWERING_QUICKLY) {
+      this.arm.lower({ quickly: true });
     } else if (move === N.LIFTING) {
       this.arm.lift();
     } else if (move === N.GOING_HOME) {
@@ -328,6 +330,8 @@ class TurntableView {
     const time = this.turntable.sideTime(state);
     if (time) {
       this.heard = { ...time, at: this.now(), running: !state.paused };
+    } else if (!state && this.heard) {   // the music has gone to another device: the arm waits here
+      this.heard = { ...this.heard, elapsedSeconds: this.sideFraction() * this.heard.totalSeconds, running: false };
     }
   }
 

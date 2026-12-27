@@ -169,6 +169,15 @@ const VINYL_SETTINGS = {
   // risks a moment of unrelated music. From 0 to 5000.
   albumEndLeadMilliseconds: 500,
 
+  // Music paused or moved to another device from outside this page (your phone, say) lifts the
+  // needle once it has held this long. Spotify may report a short pause between songs: lower, and
+  // the needle may jump at one; higher, and it is slower to follow. From 0 to 10.
+  outsidePauseWaitSeconds: 1,
+  // Music started again from outside lowers the needle once it has held this long. It is playing
+  // meanwhile, so higher and the music leads the needle by more; lower, and a late report that the
+  // music still plays, just after a pause, may drop the needle. From 0 to 10.
+  outsideResumeWaitSeconds: 0,
+
   // After the album, your own Spotify shuffle and repeat are put back; wait this long for the
   // player to confirm them. Higher waits longer on slow networks. From 1 to 30.
   settingsConfirmSeconds: 3,
@@ -236,6 +245,10 @@ const VINYL_SETTINGS = {
   // slower). Higher is a lazier lever. From 0 to 10.
   armLiftSeconds: 0.4,
   armLowerSeconds: 1.0,
+  // How long the needle takes to come down when the music was started again from another device:
+  // it is playing already, so the needle has to catch up. Higher is gentler, but the music leads
+  // the needle by more; 0 is at once. From 0 to 10.
+  armQuickLowerSeconds: 0.15,
   // How long the raised arm takes to swing between its rest and the record. From 0 to 10.
   armSwingSeconds: 1.2,
   // How long the raised arm hangs over the record at the album's end before it swings home.
@@ -564,6 +577,8 @@ class VinylSettingsChecker {
     playerReadyTimeoutSeconds: 15,
     needleDropDelaySeconds: 2,
     albumEndLeadMilliseconds: 500,
+    outsidePauseWaitSeconds: 1,
+    outsideResumeWaitSeconds: 0,
     settingsConfirmSeconds: 3,
     showNextTrackButton: true,
     showPreviousTrackButton: true,
@@ -585,6 +600,7 @@ class VinylSettingsChecker {
     armLastGrooveDeg: 43.2,
     armLiftSeconds: 0.4,
     armLowerSeconds: 1.0,
+    armQuickLowerSeconds: 0.15,
     armSwingSeconds: 1.2,
     armHoverSeconds: 0.4,
     armLiftedGrowPercent: 2,
@@ -791,6 +807,8 @@ class VinylSettingsChecker {
         name: 'Vinyl setting needleDropDelaySeconds', min: 0, max: 30, fallback: D.needleDropDelaySeconds,
       }),
       albumEndLeadMilliseconds: whole('albumEndLeadMilliseconds', 0, 5000),
+      outsidePauseWaitSeconds: num('outsidePauseWaitSeconds', 0, 10),
+      outsideResumeWaitSeconds: num('outsideResumeWaitSeconds', 0, 10),
       settingsConfirmSeconds: whole('settingsConfirmSeconds', 1, 30),
       showNextTrackButton: flag('showNextTrackButton'),
       showPreviousTrackButton: flag('showPreviousTrackButton'),
@@ -812,6 +830,7 @@ class VinylSettingsChecker {
       armLastGrooveDeg: num('armLastGrooveDeg', -180, 180),
       armLiftSeconds: num('armLiftSeconds', 0, 10),
       armLowerSeconds: num('armLowerSeconds', 0, 10),
+      armQuickLowerSeconds: num('armQuickLowerSeconds', 0, 10),
       armSwingSeconds: num('armSwingSeconds', 0, 10),
       armHoverSeconds: num('armHoverSeconds', 0, 10),
       armLiftedGrowPercent: num('armLiftedGrowPercent', 0, 20),
