@@ -4,6 +4,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.7.1] - 2026-12-27
+
 ### Fixed
 - A record coming in no longer wears the last record's label for a moment: the label pictures are
   loaded with the page, not when each is first needed.
@@ -479,6 +481,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.7.1]: https://github.com/wmodes/vinyl/releases/tag/v1.7.1
 [v1.7.0]: https://github.com/wmodes/vinyl/releases/tag/v1.7.0
 [v1.6.0]: https://github.com/wmodes/vinyl/releases/tag/v1.6.0
 [v1.5.3]: https://github.com/wmodes/vinyl/releases/tag/v1.5.3
