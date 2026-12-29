@@ -4,6 +4,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.8.1] - 2026-12-29
+
+### Fixed
+- Search results fit phones: two covers across instead of four tiny ones, with names you can read
+  and long artist names kept inside their cards.
+- Tapping the search box on an iPhone should no longer zoom the page in (its text is 16px on phones).
+
 ## [v1.8.0] - 2026-12-27
 
 ### Added
@@ -494,6 +501,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.8.1]: https://github.com/wmodes/vinyl/releases/tag/v1.8.1
 [v1.8.0]: https://github.com/wmodes/vinyl/releases/tag/v1.8.0
 [v1.7.1]: https://github.com/wmodes/vinyl/releases/tag/v1.7.1
 [v1.7.0]: https://github.com/wmodes/vinyl/releases/tag/v1.7.0

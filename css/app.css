@@ -1548,6 +1548,32 @@ body.signed-out #right-panel {
     display: none;
   }
 
+  /* An iPhone zooms the whole page in when a box with text under 16px is tapped, and stays there. */
+  .search-bar input {
+    font-size: 16px;
+  }
+
+  /* Search results: as many covers across as fit at a size worth looking at (two on most phones).
+     Long artist names break, and stop after two lines, so the rows stay even. */
+  #results-list {
+    grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+    gap: 12px;
+  }
+
+  #results-list > .album {
+    min-width: 0;
+    padding: 12px;
+  }
+
+  #results-list > .album .more {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    margin-top: 4px;
+  }
+
   /* The welcome and sign-in boxes take the column's width, with only a small gutter from
      the screen edge (the 50px side margins would look pinched in a phone-width column). */
   .message-box {
