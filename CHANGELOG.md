@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [v1.8.2] - 2026-12-29
+
+### Changed
+- The white label with the blue line (label 7) says stereo, not mono.
+
 ## [v1.8.1] - 2026-12-29
 
 ### Fixed
@@ -501,6 +506,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Known issues
 - Spotify sign-in is broken (implicit grant removed by Spotify on 2025-11-27).
 
+[v1.8.2]: https://github.com/wmodes/vinyl/releases/tag/v1.8.2
 [v1.8.1]: https://github.com/wmodes/vinyl/releases/tag/v1.8.1
 [v1.8.0]: https://github.com/wmodes/vinyl/releases/tag/v1.8.0
 [v1.7.1]: https://github.com/wmodes/vinyl/releases/tag/v1.7.1
