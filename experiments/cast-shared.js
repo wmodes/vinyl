@@ -15,11 +15,11 @@ const CAST_SETTINGS = Object.freeze({
   // The music's volume on the TV, in percent, before the TV's own volume. From 0 to 100.
   musicVolumePercent: 50,
 
-  // The crackle's volume on the TV, in percent. From 0 to 100.
+  // The crackle's volume on the TV, in percent of the music's volume, as in Vinyl. From 0 to 100.
   crackleVolumePercent: 100,
 
-  // How long the TV waits for Spotify's player to be ready, and then for the music to start,
-  // before calling it a failure. Higher suits a slow TV. From 1 to 120.
+  // How long the TV waits for Spotify's script to load, then for its player to be ready, and then
+  // for the music to start, before calling it a failure. Higher suits a slow TV. From 1 to 120.
   spotifyWaitSeconds: 30,
 
   // How long the TV waits for the computer to answer with the sign-in. From 1 to 60.
@@ -45,6 +45,7 @@ const CAST_MESSAGE = Object.freeze({
   TOKEN: 'token',         // the sign-in the TV asked for: { token } (null when signed out)
   PAUSE: 'pause',
   RESUME: 'resume',
+  TOGGLE_CRACKLE: 'toggle-crackle',
   // TV to computer.
   NEED_TOKEN: 'need-token',
   LOG: 'log',             // lines for the log: { lines }

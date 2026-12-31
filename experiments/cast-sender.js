@@ -126,6 +126,7 @@ class CastSenderPage {
     byId('play').addEventListener('click', () => this.playAlbum());
     byId('pause').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.PAUSE }));
     byId('resume').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.RESUME }));
+    byId('toggle-crackle').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.TOGGLE_CRACKLE }));
     byId('copy-log').addEventListener('click', () => navigator.clipboard.writeText(this.log.textContent));
     this.showSignIn(byId('sign-in'));
     this.status.textContent = this.appIdField.value === '' ? 'Save an application ID first.' : 'Looking for a TV…';

@@ -4,11 +4,12 @@
  *   2. Does our crackle play along with it?
  *   3. How smoothly does the TV turn a record?
  *
- * Uses the app's own SpotifyPlaybackDevice and SpotifyApiClient. The sign-in comes from the
- * computer each time it is needed, and is never logged or stored.
+ * Uses the app's own SpotifyPlaybackDevice, SpotifyApiClient and SoundEffects. The crackle goes
+ * through SoundEffects (Web Audio): as a second <audio> player it silenced the music. The sign-in
+ * comes from the computer each time it is needed, and is never logged or stored.
  */
 
-/* global cast, Spotify, CAST_SETTINGS, CAST_MESSAGE, SpotifyApiClient, SpotifyPlaybackDevice */
+/* global cast, Spotify, CAST_SETTINGS, CAST_MESSAGE, SoundEffects, SpotifyApiClient, SpotifyPlaybackDevice */
 
 /** Talks to the computer's page: messages, the log, and asking for the sign-in. */
 class ComputerLink {
@@ -72,25 +73,48 @@ class ComputerLink {
   }
 }
 
+/** Knows when Spotify's script has loaded. Make it before that script's tag is reached. */
+class SpotifyScript {
+  /** @param {number} waitMs How long to wait for the script. */
+  constructor(waitMs) {
+    this.waitMs = waitMs;
+    this.loaded = new Promise((resolve) => {
+      window.onSpotifyWebPlaybackSDKReady = () => resolve(true);
+    });
+  }
+
+  /** @returns {Promise<boolean>} True once it has loaded, or false when it does not in time. */
+  whenLoaded() {
+    return Promise.race([
+      this.loaded,
+      new Promise((resolve) => { setTimeout(() => resolve(false), this.waitMs); }),
+    ]);
+  }
+}
+
 /** The tests of what this TV can do. Each reports through `report`. */
 class TvProber {
   /**
    * @param {object} options
    * @param {object} options.settings CAST_SETTINGS.
+   * @param {SpotifyScript} options.spotifyScript
    * @param {Function} options.getAccessToken
    * @param {Function} options.report Called with a line of text.
    * @param {Function} options.conclude Called with the answer, for the top of the screen.
    */
-  constructor({ settings, getAccessToken, report, conclude }) {
+  constructor({ settings, spotifyScript, getAccessToken, report, conclude }) {
     this.settings = settings;
+    this.spotifyScript = spotifyScript;
     this.report = report;
     this.conclude = conclude;
     this.getAccessToken = getAccessToken;
     this.api = new SpotifyApiClient({ getAccessToken, strict: true });
     this.device = null;
-    this.crackle = new Audio('../audio/crackle.wav');
-    this.crackle.loop = true;
-    this.crackle.volume = settings.crackleVolumePercent / 100;
+    this.sounds = new SoundEffects({
+      sounds: { crackle: [{ file: '../audio/crackle.wav', volumePercent: settings.crackleVolumePercent }] },
+      AudioContextClass: window.AudioContext,
+      volume: settings.musicVolumePercent / 100,
+    });
   }
 
   /** What the TV's browser is, and whether it can play protected music at all. */
@@ -127,12 +151,16 @@ class TvProber {
   }
 
   async startCrackle() {
-    try {
-      await this.crackle.play();
-      this.report('Crackle: playing');
-    } catch (error) {
-      this.report(`Crackle: did not play (${error.name}: ${error.message})`);
-    }
+    this.sounds.onSound((action) => this.report(`Crackle: ${action} (sound is ${this.sounds.audioContext().state})`));
+    await this.sounds.load();
+    this.sounds.unlock();
+    this.sounds.startCrackle();
+  }
+
+  /** Turn the crackle on or off, leaving the music alone. */
+  toggleCrackle() {
+    this.sounds.setCrackleEnabled(!this.sounds.isCrackleEnabled());
+    this.report(`Crackle: switched ${this.sounds.isCrackleEnabled() ? 'on' : 'off'}`);
   }
 
   /** Connect Spotify's player and play the album, reporting how far it gets. */
@@ -163,11 +191,11 @@ class TvProber {
   }
 
   async connect() {
+    if (!await this.spotifyScript.whenLoaded()) {
+      this.report('Spotify: its script did not load');
+      return null;
+    }
     if (this.device === null) {
-      if (!window.Spotify) {
-        this.report('Spotify: its script has not loaded');
-        return null;
-      }
       this.device = new SpotifyPlaybackDevice({
         PlayerClass: Spotify.Player,
         name: this.settings.playerName,
@@ -199,9 +227,9 @@ class TvProber {
     const isSent = await (isPaused ? this.device.pause() : this.device.resume());
     this.report(`${isPaused ? 'Pause' : 'Resume'}: ${isSent ? 'sent' : 'failed'}`);
     if (isPaused) {
-      this.crackle.pause();
+      this.sounds.stopCrackle();
     } else {
-      await this.startCrackle();
+      this.sounds.startCrackle();
     }
   }
 }
@@ -218,6 +246,7 @@ class CastReceiverPage {
     });
     this.prober = new TvProber({
       settings,
+      spotifyScript: new SpotifyScript(settings.spotifyWaitSeconds * 1000),
       getAccessToken: () => this.link.askForToken(),
       report: (line) => this.write(line),
       conclude: (text) => {
@@ -241,6 +270,8 @@ class CastReceiverPage {
       this.prober.playAlbum(message.albumId);
     } else if (message.type === CAST_MESSAGE.PAUSE || message.type === CAST_MESSAGE.RESUME) {
       this.prober.setPaused(message.type === CAST_MESSAGE.PAUSE);
+    } else if (message.type === CAST_MESSAGE.TOGGLE_CRACKLE) {
+      this.prober.toggleCrackle();
     }
   }
 
@@ -252,5 +283,5 @@ class CastReceiverPage {
   }
 }
 
-window.onSpotifyWebPlaybackSDKReady = () => {};
-new CastReceiverPage(CAST_SETTINGS).start();
+const page = new CastReceiverPage(CAST_SETTINGS);
+page.start();

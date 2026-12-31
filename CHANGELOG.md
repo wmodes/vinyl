@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - An experiment that asks whether Vinyl can run on a Chromecast: `experiments/cast-sender.html` on
   the computer opens `experiments/cast-receiver.html` on the TV, which plays an album through
   Spotify's player along with the crackle. The app itself is unchanged.
+  Spotify's player does run on a Google TV Streamer. The crackle plays there through `SoundEffects`,
+  because a second `<audio>` player silenced the music.
 
 ## [v1.8.2] - 2026-12-29
 

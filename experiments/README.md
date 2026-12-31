@@ -111,10 +111,18 @@ TV Spotify's short-lived access token when the TV asks for it. Settings are in `
 
        https://wmodes.github.io/vinyl/experiments/cast-receiver.html
 
-2. In the [Google Cast console](https://cast.google.com/publish), add a Custom Receiver with that
-   address, and note its application ID. If the Chromecast is not in the console's device list,
-   add it by serial number, wait 15 minutes, and unplug it and plug it back in.
+2. It is published in the [Google Cast console](https://cast.google.com/publish) as application
+   8256DC05, so any Chromecast can open it. A Chromecast may need unplugging and plugging back in
+   before it knows a newly published application. (An unpublished one opens only on Chromecasts in
+   the console's device list. That list wants the Cast serial number, not the one in the TV's
+   settings: cast the console's own tab to the TV to see it.)
 3. Open https://wmodes.github.io/vinyl/experiments/cast-sender.html in Chrome, and work down the steps.
 4. Listen to the TV, then press "Copy log".
 
-Result: not known yet.
+### Results so far (Google TV Streamer, 2026-12-31)
+
+- Spotify's player connects and plays on the TV, and the music can be heard.
+- The record turns at 53 frames a second.
+- With the crackle as an `<audio>` player of its own, only the crackle was heard; the music came
+  through once the crackle was paused. The page now plays the crackle as Vinyl does, through
+  `SoundEffects` (Web Audio). Whether the TV mixes that with the music is not known yet.
