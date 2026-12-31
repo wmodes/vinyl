@@ -91,3 +91,30 @@ Serve the repo folder and open http://127.0.0.1:8000/experiments/turntable-layer
 sign-in needed. The needle sounds and their timings come from the app's `js/config.js`
 (`sounds.needleDrop`, `sounds.needleLift`); the record-handling sounds' cues, the positions,
 angles and arm timings are at the top of the page's style and script.
+
+## cast-sender.html and cast-receiver.html: Vinyl on a TV
+
+Can Vinyl itself run on a Chromecast, opened by a Cast button? Spotify gives no stream address to
+send to a TV, and Chrome lets only a few sites cast their own tab from a button, so the TV would
+have to run Spotify's player. Spotify does not list Chromecasts as supported. The test asks:
+
+1. Does Spotify's player connect and play on a Chromecast?
+2. Does the crackle play along with it?
+3. How smoothly does the TV turn a record?
+
+`cast-sender.html` is the computer's page and `cast-receiver.html` the TV's. The computer hands the
+TV Spotify's short-lived access token when the TV asks for it. Settings are in `cast-shared.js`.
+
+### Running it
+
+1. The TV's page must be on the web over https, because Spotify's player needs a secure page:
+
+       https://wmodes.github.io/vinyl/experiments/cast-receiver.html
+
+2. In the [Google Cast console](https://cast.google.com/publish), add a Custom Receiver with that
+   address, and note its application ID. If the Chromecast is not in the console's device list,
+   add it by serial number, wait 15 minutes, and unplug it and plug it back in.
+3. Open https://wmodes.github.io/vinyl/experiments/cast-sender.html in Chrome, and work down the steps.
+4. Listen to the TV, then press "Copy log".
+
+Result: not known yet.

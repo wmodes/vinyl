@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Vinyl (TV test)</title>
+    <!--
+      A standalone test page, not part of the app: the TV's half of a test of whether Spotify's
+      player runs on a Chromecast. Opened on the TV by cast-sender.html. See experiments/README.md.
+    -->
+    <style>
+      body { font: 2.2vh/1.45 system-ui, sans-serif; background: #121212; color: #ddd; margin: 0; padding: 5vh 5vw; height: 90vh; box-sizing: border-box; display: flex; gap: 4vw; overflow: hidden; }
+      #record { width: 60vh; height: 60vh; animation: spin 1.8s linear infinite; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      #right { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      #verdict { font-size: 4vh; color: #fff; margin: 0 0 2vh; }
+      #log { flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; font-family: monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+    </style>
+  </head>
+  <body>
+    <img id="record" src="../img/turntable/label-7.png" alt="">
+    <div id="right">
+      <p id="verdict">Waiting for the computer…</p>
+      <div id="log"></div>
+    </div>
+
+    <script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+    <script src="../js/value-check.js"></script>
+    <script src="../js/spotify-api-client.js"></script>
+    <script src="../js/spotify-playback-device.js"></script>
+    <script src="cast-shared.js"></script>
+    <script src="cast-receiver.js"></script>
+    <!-- Spotify's script calls window.onSpotifyWebPlaybackSDKReady, which cast-receiver.js defines. -->
+    <script src="https://sdk.scdn.co/spotify-player.js"></script>
+  </body>
+</html>

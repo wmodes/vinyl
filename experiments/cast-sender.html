@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Experiment: Vinyl on a TV</title>
+    <!--
+      A standalone test page, not part of the app: the computer's half of a test of whether
+      Spotify's player runs on a Chromecast. The TV's half is cast-receiver.html.
+      See experiments/README.md.
+    -->
+    <style>
+      body { font: 14px/1.5 system-ui, sans-serif; background: #121212; color: #ddd; margin: 2em; max-width: 60em; }
+      h1 { font-size: 1.3em; color: #fff; }
+      h2 { font-size: 1em; color: #1db954; margin-top: 1.5em; }
+      a { color: #1db954; }
+      button { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em .9em; margin: .2em; cursor: pointer; }
+      button:hover { border-color: #1db954; }
+      input { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em; width: 32em; }
+      #cast { color: #aaa; vertical-align: middle; }
+      #cast.active { color: #1db954; }
+      #cast svg { display: block; }
+      #log { background: #000; padding: .8em; border-radius: 4px; height: 24em; overflow-y: auto; font: 12px/1.4 ui-monospace, monospace; white-space: pre-wrap; }
+      .note { color: #999; }
+    </style>
+  </head>
+  <body>
+    <h1>Experiment: Vinyl on a TV</h1>
+    <p class="note">Work down the steps in Chrome. When done, press "Copy log" and paste it back.</p>
+
+    <h2>1. Spotify sign-in</h2>
+    <p id="sign-in"></p>
+
+    <h2>2. Cast application ID</h2>
+    <input id="app-id" placeholder="From the Google Cast console, 8 letters and digits">
+    <button id="save-app-id">Save</button>
+
+    <h2>3. Album</h2>
+    <input id="album" placeholder="Album link (Spotify: Share &gt; Copy album link)">
+
+    <h2>4. Cast</h2>
+    <button id="cast" title="Cast" aria-label="Cast" hidden>
+      <!-- The Cast icon from Drift Conditions. -->
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M0 18.5455v3.2727h3.2727c0-1.811-1.4618-3.2727-3.2727-3.2727zm0-4.3637v2.1818c3.011 0 5.4545 2.4437 5.4545 5.4546h2.1819c0-4.2218-3.4146-7.6364-7.6364-7.6364zm0-4.3636V12c5.4218 0 9.8182 4.3964 9.8182 9.8182H12c0-6.6327-5.3782-12-12-12zm21.8182-7.6364H2.1818C.9818 2.1818 0 3.1636 0 4.3636v3.2728h2.1818V4.3636h19.6364v15.2728h-7.6364v2.1818h7.6364c1.2 0 2.1818-.9818 2.1818-2.1818V4.3636c0-1.2-.9818-2.1818-2.1818-2.1818Z"/></svg>
+    </button>
+    <span id="status" class="note"></span>
+
+    <h2>5. While it plays</h2>
+    <button id="play">Play the album again</button>
+    <button id="pause">Pause</button>
+    <button id="resume">Resume</button>
+
+    <h2>Log</h2>
+    <button id="copy-log">Copy log</button>
+    <div id="log"></div>
+
+    <script src="../js/value-check.js"></script>
+    <script src="../js/side-mark.js"></script>
+    <script src="../js/config.js"></script>
+    <script src="../js/spotify-authenticator.js"></script>
+    <script src="cast-shared.js"></script>
+    <script src="cast-sender.js"></script>
+    <!-- Google's script calls window.__onGCastApiAvailable, which cast-sender.js defines. -->
+    <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+  </body>
+</html>

@@ -4,6 +4,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- An experiment that asks whether Vinyl can run on a Chromecast: `experiments/cast-sender.html` on
+  the computer opens `experiments/cast-receiver.html` on the TV, which plays an album through
+  Spotify's player along with the crackle. The app itself is unchanged.
+
 ## [v1.8.2] - 2026-12-29
 
 ### Changed
