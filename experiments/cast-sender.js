@@ -126,6 +126,7 @@ class CastSenderPage {
     byId('play').addEventListener('click', () => this.playAlbum());
     byId('pause').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.PAUSE }));
     byId('resume').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.RESUME }));
+    byId('heard').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.HEARD }));
     byId('toggle-crackle').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.TOGGLE_CRACKLE }));
     byId('copy-log').addEventListener('click', () => navigator.clipboard.writeText(this.log.textContent));
     this.showSignIn(byId('sign-in'));
@@ -171,7 +172,7 @@ class CastSenderPage {
   playAlbum() {
     const match = /album[/:]([A-Za-z0-9]{22})/.exec(this.albumField.value);
     if (match === null) {
-      this.write('Paste an album link in step 3, then press "Play the album again".');
+      this.write('Paste an album link in step 3, then press "Run the test again".');
       return;
     }
     this.tv.send({ type: CAST_MESSAGE.START, albumId: match[1] });

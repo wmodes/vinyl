@@ -9,6 +9,10 @@ const CAST_SETTINGS = Object.freeze({
   // both pages use the same one.
   namespace: 'urn:x-cast:io.modes.vinyl.casttest',
 
+  // Shown first in the TV's log, so an old copy of the page kept by the TV can be told apart. Raise
+  // it with each change to the TV's page.
+  pageVersion: 3,
+
   // The name the TV shows in Spotify's device list.
   playerName: 'Vinyl (TV test)',
 
@@ -18,15 +22,19 @@ const CAST_SETTINGS = Object.freeze({
   // The crackle's volume on the TV, in percent of the music's volume, as in Vinyl. From 0 to 100.
   crackleVolumePercent: 100,
 
-  // How long the TV waits for Spotify's script to load, then for its player to be ready, and then
-  // for the music to start, before calling it a failure. Higher suits a slow TV. From 1 to 120.
+  // How long the TV waits for Spotify's script to load, and then for its player to be ready, before
+  // calling it a failure. Higher suits a slow TV. From 1 to 120.
   spotifyWaitSeconds: 30,
 
   // How long the TV waits for the computer to answer with the sign-in. From 1 to 60.
   tokenWaitSeconds: 10,
 
-  // How long the TV watches the song's position to see that it moves. From 1 to 60.
-  positionCheckSeconds: 5,
+  // How long each way of waking the music gets before the next is tried. Lower is a quicker test;
+  // higher leaves more time to hear the music and press the button. From 5 to 60.
+  wakeStepSeconds: 12,
+
+  // How long the music stays paused in the ways that pause it first. From 0.5 to 5.
+  wakePauseSeconds: 1,
 
   // How long the TV counts drawn frames while the record turns. Higher is a steadier average.
   // From 1 to 60.
@@ -46,6 +54,7 @@ const CAST_MESSAGE = Object.freeze({
   PAUSE: 'pause',
   RESUME: 'resume',
   TOGGLE_CRACKLE: 'toggle-crackle',
+  HEARD: 'heard',         // the listener can hear the music: stop trying
   // TV to computer.
   NEED_TOKEN: 'need-token',
   LOG: 'log',             // lines for the log: { lines }

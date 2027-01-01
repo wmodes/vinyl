@@ -92,6 +92,106 @@ class SpotifyScript {
   }
 }
 
+/** @returns {Promise<void>} Settles after this long. */
+function wait(ms) {
+  return new Promise((resolve) => { setTimeout(resolve, ms); });
+}
+
+/** The crackle, through the app's SoundEffects. Off closes the sound mixer, not just the sound. */
+class TvCrackle {
+  /**
+   * @param {object} options
+   * @param {number} options.volumePercent The crackle's volume, in percent of the music's.
+   * @param {number} options.musicVolumePercent
+   * @param {Function} options.report Called with a line of text.
+   */
+  constructor({ volumePercent, musicVolumePercent, report }) {
+    this.volumePercent = volumePercent;
+    this.musicVolumePercent = musicVolumePercent;
+    this.report = report;
+    this.sounds = null;   // null while the mixer is closed
+  }
+
+  async toggle() {
+    if (this.sounds === null) {
+      await this.open();
+    } else {
+      await this.close();
+    }
+  }
+
+  async open() {
+    const sounds = new SoundEffects({
+      sounds: { crackle: [{ file: '../audio/crackle.wav', volumePercent: this.volumePercent }] },
+      AudioContextClass: window.AudioContext,
+      volume: this.musicVolumePercent / 100,
+    });
+    this.sounds = sounds;
+    await sounds.load();
+    sounds.unlock();
+    sounds.startCrackle();
+    this.report(`Crackle: on (the mixer is ${sounds.audioContext().state})`);
+  }
+
+  async close() {
+    const sounds = this.sounds;
+    this.sounds = null;
+    sounds.stopCrackle();
+    await sounds.audioContext().close();
+    this.report('Crackle: off, and the mixer is closed');
+  }
+}
+
+/** Tries ways of starting the music, one after another, until the listener hears it. */
+class MusicWaker {
+  /**
+   * @param {object} options
+   * @param {number} options.stepMs How long each way gets.
+   * @param {Function} options.describe Returns a promise of a line on what the player says now.
+   * @param {Function} options.report Called with a line of text.
+   * @param {Function} options.conclude Called with what to show at the top of the screen.
+   */
+  constructor({ stepMs, describe, report, conclude }) {
+    this.stepMs = stepMs;
+    this.describe = describe;
+    this.report = report;
+    this.conclude = conclude;
+    this.runCount = 0;       // a newer run, or hearing the music, stops an older run
+    this.current = null;     // the step being tried
+  }
+
+  /** @param {{name: string, act: Function}[]} steps */
+  async run(steps) {
+    this.runCount += 1;
+    const run = this.runCount;
+    for (const [index, { name, act }] of steps.entries()) {
+      this.current = `${String.fromCharCode(65 + index)}: ${name}`;
+      this.conclude(this.current);
+      try {
+        await act();
+      } catch (error) {
+        this.report(`  did not work: ${error.message}`);
+      }
+      await wait(this.stepMs);
+      if (run !== this.runCount) {
+        return;
+      }
+      this.report(`  after it: ${await this.describe()}`);
+    }
+    this.current = null;
+    this.conclude('NO: none of these was heard.');
+  }
+
+  /** The listener hears the music: stay here. */
+  heard() {
+    if (this.current !== null) {
+      this.runCount += 1;
+      this.conclude(`HEARD at ${this.current}`);
+      this.current = null;
+    }
+  }
+}
+
 /** The tests of what this TV can do. Each reports through `report`. */
 class TvProber {
   /**
@@ -110,11 +210,22 @@ class TvProber {
     this.getAccessToken = getAccessToken;
     this.api = new SpotifyApiClient({ getAccessToken, strict: true });
     this.device = null;
-    this.sounds = new SoundEffects({
-      sounds: { crackle: [{ file: '../audio/crackle.wav', volumePercent: settings.crackleVolumePercent }] },
-      AudioContextClass: window.AudioContext,
-      volume: settings.musicVolumePercent / 100,
+    this.waker = new MusicWaker({
+      stepMs: settings.wakeStepSeconds * 1000,
+      describe: async () => TvProber.describe(await this.device.currentState()),
+      report,
+      conclude,
     });
+  }
+
+  /** @returns {string} What a player state says: playing, paused or loading, and where in the song. */
+  static describe(state) {
+    if (state === null) {
+      return 'nothing here';
+    }
+    const song = state.track_window.current_track;
+    const doing = `${state.paused ? 'paused' : 'playing'}${state.loading ? ', loading' : ''}`;
+    return `${doing}, ${(state.position / 1000).toFixed(1)} s into "${song ? song.name : '?'}"`;
   }
 
   /** What the TV's browser is, and whether it can play protected music at all. */
@@ -150,20 +261,7 @@ class TvProber {
     requestAnimationFrame(tick);
   }
 
-  async startCrackle() {
-    this.sounds.onSound((action) => this.report(`Crackle: ${action} (sound is ${this.sounds.audioContext().state})`));
-    await this.sounds.load();
-    this.sounds.unlock();
-    this.sounds.startCrackle();
-  }
-
-  /** Turn the crackle on or off, leaving the music alone. */
-  toggleCrackle() {
-    this.sounds.setCrackleEnabled(!this.sounds.isCrackleEnabled());
-    this.report(`Crackle: switched ${this.sounds.isCrackleEnabled() ? 'on' : 'off'}`);
-  }
-
-  /** Connect Spotify's player and play the album, reporting how far it gets. */
+  /** Connect Spotify's player, then try each way of starting the music until one is heard. */
   async playAlbum(albumId) {
     this.conclude('Starting Spotify…');
     try {
@@ -173,21 +271,60 @@ class TvProber {
         return;
       }
       this.report('Spotify: the player is ready');
-      await this.api.playAlbum(albumId, deviceId);
-      this.report('Spotify: accepted the album');
-      const state = await this.device.waitForState(
-        (s) => s !== null && !s.paused && !s.loading, this.settings.spotifyWaitSeconds * 1000,
-      );
-      if (state === null) {
-        this.conclude('NO: Spotify took the album, but no music started.');
-        return;
-      }
-      this.report(`Spotify: playing "${state.track_window.current_track.name}"`);
-      await this.checkPosition();
+      await this.waker.run(this.wakeSteps(albumId, deviceId));
     } catch (error) {
       this.report(`Spotify: ${error.message}`);
       this.conclude('NO: Spotify refused. See the log.');
     }
+  }
+
+  /**
+   * The ways to start the music, the plainest first. Starting an album makes Spotify's player wait
+   * for the browser to say the song is ready; playing after a pause does not wait.
+   *
+   * @returns {{name: string, act: Function}[]}
+   */
+  wakeSteps(albumId, deviceId) {
+    const rest = () => wait(this.settings.wakePauseSeconds * 1000);
+    const askSpotify = (action) => this.api.request('PUT', `/me/player/${action}?device_id=${encodeURIComponent(deviceId)}`);
+    return [
+      { name: 'start the album', act: () => this.api.playAlbum(albumId, deviceId) },
+      { name: 'press play', act: () => this.device.resume() },
+      {
+        name: 'pause, then play',
+        act: async () => {
+          await this.device.pause();
+          await rest();
+          await this.device.resume();
+        },
+      },
+      {
+        name: 'pause, then play, from outside as a phone does',
+        act: async () => {
+          await askSpotify('pause');
+          await rest();
+          await askSpotify('play');
+        },
+      },
+      {
+        name: 'show Spotify\'s hidden frame, then start the album',
+        act: async () => {
+          this.showSpotifyFrame();
+          await this.api.playAlbum(albumId, deviceId);
+        },
+      },
+    ];
+  }
+
+  /** Give Spotify's zero-sized frame a size and a place on the screen. */
+  showSpotifyFrame() {
+    const frame = document.querySelector('iframe[src*="sdk.scdn.co"]');
+    if (frame === null) {
+      this.report('Spotify\'s frame was not found');
+      return;
+    }
+    const style = { width: '120px', height: '68px', left: '0', top: '0' };
+    Object.entries(style).forEach(([name, value]) => frame.style.setProperty(name, value, 'important'));
   }
 
   async connect() {
@@ -203,34 +340,19 @@ class TvProber {
         getAccessToken: this.getAccessToken,
         readyTimeoutMs: this.settings.spotifyWaitSeconds * 1000,
       });
+      this.device.onStateChange((state) => this.report(`  Spotify says: ${TvProber.describe(state)}`));
       this.device.onError((kind, message) => this.report(`Spotify error: ${kind}: ${message}`));
     }
     return this.device.connect();
   }
 
-  /** Whether the song's position moves: "playing" alone does not prove it. */
-  async checkPosition() {
-    const seconds = this.settings.positionCheckSeconds;
-    const before = await this.device.currentState();
-    await new Promise((resolve) => { setTimeout(resolve, seconds * 1000); });
-    const after = await this.device.currentState();
-    const movedMs = before && after ? after.position - before.position : 0;
-    this.report(`Spotify: the song moved ${(movedMs / 1000).toFixed(1)} s in ${seconds} s`);
-    this.conclude(movedMs > 0 ? 'Spotify says it is playing. Can you hear it?' : 'NO: the song is not moving.');
-  }
-
-  /** Pause or resume the music and the crackle together. */
+  /** Pause or resume the music, leaving the crackle alone. */
   async setPaused(isPaused) {
     if (this.device === null) {
       return;
     }
     const isSent = await (isPaused ? this.device.pause() : this.device.resume());
     this.report(`${isPaused ? 'Pause' : 'Resume'}: ${isSent ? 'sent' : 'failed'}`);
-    if (isPaused) {
-      this.sounds.stopCrackle();
-    } else {
-      this.sounds.startCrackle();
-    }
   }
 }
 
@@ -239,6 +361,12 @@ class CastReceiverPage {
   constructor(settings) {
     this.logBox = document.getElementById('log');
     this.verdict = document.getElementById('verdict');
+    this.version = settings.pageVersion;
+    this.crackle = new TvCrackle({
+      volumePercent: settings.crackleVolumePercent,
+      musicVolumePercent: settings.musicVolumePercent,
+      report: (line) => this.write(line),
+    });
     this.link = new ComputerLink({
       namespace: settings.namespace,
       tokenWaitMs: settings.tokenWaitSeconds * 1000,
@@ -259,10 +387,10 @@ class CastReceiverPage {
   start() {
     window.addEventListener('error', (event) => this.write(`Page error: ${event.message}`));
     window.addEventListener('unhandledrejection', (event) => this.write(`Page error: ${event.reason}`));
+    this.write(`Test page version ${this.version}`);
     this.link.open();
     this.prober.checkBrowser();
     this.prober.countFrames();
-    this.prober.startCrackle();
   }
 
   obey(message) {
@@ -271,7 +399,9 @@ class CastReceiverPage {
     } else if (message.type === CAST_MESSAGE.PAUSE || message.type === CAST_MESSAGE.RESUME) {
       this.prober.setPaused(message.type === CAST_MESSAGE.PAUSE);
     } else if (message.type === CAST_MESSAGE.TOGGLE_CRACKLE) {
-      this.prober.toggleCrackle();
+      this.crackle.toggle();
+    } else if (message.type === CAST_MESSAGE.HEARD) {
+      this.prober.waker.heard();
     }
   }
 
