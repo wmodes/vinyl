@@ -6,7 +6,7 @@
  * token goes to the TV (never the refresh token), and it is never written to the log.
  */
 
-/* global cast, chrome, CAST_SETTINGS, CAST_MESSAGE, SpotifyAuthenticator, VINYL_CONFIG */
+/* global cast, chrome, CAST_SETTINGS, CAST_MESSAGE, NEEDLE_PLACE, SOUND_ROUTE, SpotifyAuthenticator, VINYL_CONFIG */
 
 /** Holds the connection to our page on the TV. Draws nothing. */
 class TvConnection {
@@ -114,7 +114,7 @@ class CastSenderPage {
       retryCount: settings.sendRetryCount,
       retryWaitMs: settings.sendRetryWaitMilliseconds,
       onChange: (state) => this.show(state),
-      onStart: () => this.playAlbum(),
+      onStart: () => this.tv.send({ type: CAST_MESSAGE.HELLO }),
       onMessage: (message) => this.answer(message),
       onEvent: (text) => this.write(text),
     });
@@ -126,8 +126,16 @@ class CastSenderPage {
     byId('play').addEventListener('click', () => this.playAlbum());
     byId('pause').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.PAUSE }));
     byId('resume').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.RESUME }));
-    byId('heard').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.HEARD }));
-    byId('toggle-crackle').addEventListener('click', () => this.tv.send({ type: CAST_MESSAGE.TOGGLE_CRACKLE }));
+    const route = byId('route');
+    Object.entries(SOUND_ROUTE).forEach(([key, name]) => route.add(new Option(name, key)));
+    byId('toggle-crackle').addEventListener('click', () => {
+      this.tv.send({ type: CAST_MESSAGE.TOGGLE_CRACKLE, route: route.value });
+    });
+    Object.values(NEEDLE_PLACE).forEach((place) => {
+      byId(`needle-${place}`).addEventListener('click', () => {
+        this.tv.send({ type: CAST_MESSAGE.NEEDLE, place, route: route.value });
+      });
+    });
     byId('copy-log').addEventListener('click', () => navigator.clipboard.writeText(this.log.textContent));
     this.showSignIn(byId('sign-in'));
     this.status.textContent = this.appIdField.value === '' ? 'Save an application ID first.' : 'Looking for a TV…';
@@ -172,7 +180,7 @@ class CastSenderPage {
   playAlbum() {
     const match = /album[/:]([A-Za-z0-9]{22})/.exec(this.albumField.value);
     if (match === null) {
-      this.write('Paste an album link in step 3, then press "Run the test again".');
+      this.write('Paste an album link in step 3, then press "Start the album".');
       return;
     }
     this.tv.send({ type: CAST_MESSAGE.START, albumId: match[1] });

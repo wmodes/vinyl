@@ -1,15 +1,14 @@
 /**
  * Experiment: Vinyl on a TV, the TV's half. Answers three questions:
  *   1. Does Spotify's player connect and play on a Chromecast?
- *   2. Does our crackle play along with it?
+ *   2. Can two sounds play at once: two of ours, and one of ours with Spotify's music?
  *   3. How smoothly does the TV turn a record?
  *
- * Uses the app's own SpotifyPlaybackDevice, SpotifyApiClient and SoundEffects. The crackle goes
- * through SoundEffects (Web Audio): as a second <audio> player it silenced the music. The sign-in
- * comes from the computer each time it is needed, and is never logged or stored.
+ * Uses the app's own SpotifyPlaybackDevice, SpotifyApiClient and SoundEffects. The sign-in comes from
+ * the computer each time it is needed, and is never logged or stored.
  */
 
-/* global cast, Spotify, CAST_SETTINGS, CAST_MESSAGE, SoundEffects, SpotifyApiClient, SpotifyPlaybackDevice */
+/* global cast, Spotify, CAST_SETTINGS, CAST_MESSAGE, NEEDLE_PLACE, SOUND_ROUTE, SoundEffects, SpotifyApiClient, SpotifyPlaybackDevice */
 
 /** Talks to the computer's page: messages, the log, and asking for the sign-in. */
 class ComputerLink {
@@ -97,98 +96,151 @@ function wait(ms) {
   return new Promise((resolve) => { setTimeout(resolve, ms); });
 }
 
-/** The crackle, through the app's SoundEffects. Off closes the sound mixer, not just the sound. */
-class TvCrackle {
+/**
+ * One open route to the TV's speakers, which can loop the crackle and play needle drops. Mixers are
+ * the app's SoundEffects with its audio context opened in different ways.
+ */
+class SoundOutput {
+  static FILES = Object.freeze({ crackle: '../audio/crackle.wav', needle: '../audio/needle-drop.wav' });
+
   /**
    * @param {object} options
-   * @param {number} options.volumePercent The crackle's volume, in percent of the music's.
+   * @param {string} options.route One of SOUND_ROUTE's keys.
+   * @param {number} options.soundVolumePercent Our sounds' volume, in percent of the music's.
    * @param {number} options.musicVolumePercent
-   * @param {Function} options.report Called with a line of text.
    */
-  constructor({ volumePercent, musicVolumePercent, report }) {
-    this.volumePercent = volumePercent;
-    this.musicVolumePercent = musicVolumePercent;
-    this.report = report;
-    this.sounds = null;   // null while the mixer is closed
+  constructor({ route, soundVolumePercent, musicVolumePercent }) {
+    this.route = route;
+    this.volume = (soundVolumePercent / 100) * (musicVolumePercent / 100);
+    this.players = [];      // <audio> players to stop on closing
+    this.sounds = route === 'player' ? null : this.makeMixer();
   }
 
-  async toggle() {
+  makeMixer() {
+    const variant = (file) => [{ file, volumePercent: 100 }];
+    return new SoundEffects({
+      sounds: { crackle: variant(SoundOutput.FILES.crackle), needleDrop: variant(SoundOutput.FILES.needle) },
+      AudioContextClass: this.contextClass(),
+      volume: this.volume,
+    });
+  }
+
+  /** @returns {Function} Makes this route's audio context when called with new. */
+  contextClass() {
+    const makers = {
+      mixer: () => new AudioContext(),
+      relaxed: () => new AudioContext({ latencyHint: 'playback' }),
+      alert: () => new AudioContext({ sinkId: 'communications' }),
+      mixerPlayer: () => {
+        const context = new AudioContext();
+        const out = context.createMediaStreamDestination();
+        Object.defineProperty(context, 'destination', { value: out });
+        const player = new Audio();
+        player.srcObject = out.stream;
+        player.play();
+        this.players.push(player);
+        return context;
+      },
+    };
+    const make = makers[this.route];
+    return function RouteContext() { return make(); };
+  }
+
+  /** Load the sounds. @returns {Promise<string>} What state the output is in. */
+  async open() {
     if (this.sounds === null) {
-      await this.open();
+      return 'ready';
+    }
+    const context = this.sounds.audioContext();
+    context.onerror = () => console.warn('The mixer could not open this route.');
+    await this.sounds.load();
+    this.sounds.unlock();
+    return `${context.state}, ${context.sampleRate} Hz`;
+  }
+
+  async loopCrackle() {
+    if (this.sounds === null) {
+      await this.playFile(SoundOutput.FILES.crackle, true);
     } else {
-      await this.close();
+      this.sounds.startCrackle();
     }
   }
 
-  async open() {
-    const sounds = new SoundEffects({
-      sounds: { crackle: [{ file: '../audio/crackle.wav', volumePercent: this.volumePercent }] },
-      AudioContextClass: window.AudioContext,
-      volume: this.musicVolumePercent / 100,
-    });
-    this.sounds = sounds;
-    await sounds.load();
-    sounds.unlock();
-    sounds.startCrackle();
-    this.report(`Crackle: on (the mixer is ${sounds.audioContext().state})`);
+  async dropNeedle() {
+    if (this.sounds === null) {
+      await this.playFile(SoundOutput.FILES.needle, false);
+    } else {
+      this.sounds.play(this.sounds.choose('needleDrop'));
+    }
   }
 
+  async playFile(file, isLooped) {
+    const player = new Audio(file);
+    player.loop = isLooped;
+    player.volume = this.volume;
+    this.players.push(player);
+    await player.play();
+  }
+
+  /** Stop everything and give the speakers back. */
   async close() {
-    const sounds = this.sounds;
-    this.sounds = null;
-    sounds.stopCrackle();
-    await sounds.audioContext().close();
-    this.report('Crackle: off, and the mixer is closed');
+    this.players.splice(0).forEach((player) => {
+      player.pause();
+      player.srcObject = null;
+      player.removeAttribute('src');
+      player.load();
+    });
+    if (this.sounds !== null) {
+      await this.sounds.audioContext().close();
+    }
   }
 }
 
-/** Tries ways of starting the music, one after another, until the listener hears it. */
-class MusicWaker {
+/** The crackle and the needle drop, each through the route the listener picks. */
+class TvSounds {
   /**
    * @param {object} options
-   * @param {number} options.stepMs How long each way gets.
-   * @param {Function} options.describe Returns a promise of a line on what the player says now.
+   * @param {Function} options.makeOutput Takes a route, returns a SoundOutput.
+   * @param {number} options.needleOpenMs How long a needle drop's own output stays open.
    * @param {Function} options.report Called with a line of text.
-   * @param {Function} options.conclude Called with what to show at the top of the screen.
    */
-  constructor({ stepMs, describe, report, conclude }) {
-    this.stepMs = stepMs;
-    this.describe = describe;
+  constructor({ makeOutput, needleOpenMs, report }) {
+    this.makeOutput = makeOutput;
+    this.needleOpenMs = needleOpenMs;
     this.report = report;
-    this.conclude = conclude;
-    this.runCount = 0;       // a newer run, or hearing the music, stops an older run
-    this.current = null;     // the step being tried
+    this.crackle = null;    // the crackle's output while it is on
   }
 
-  /** @param {{name: string, act: Function}[]} steps */
-  async run(steps) {
-    this.runCount += 1;
-    const run = this.runCount;
-    for (const [index, { name, act }] of steps.entries()) {
-      this.current = `${String.fromCharCode(65 + index)}: ${name}`;
-      this.conclude(this.current);
-      try {
-        await act();
-      } catch (error) {
-        this.report(`  did not work: ${error.message}`);
-      }
-      await wait(this.stepMs);
-      if (run !== this.runCount) {
-        return;
-      }
-      this.report(`  after it: ${await this.describe()}`);
+  async toggleCrackle(route) {
+    if (this.crackle !== null) {
+      const output = this.crackle;
+      this.crackle = null;
+      await output.close();
+      this.report('Crackle: off, and its output is closed');
+      return;
     }
-    this.current = null;
-    this.conclude('NO: none of these was heard.');
+    const output = this.makeOutput(route);
+    this.crackle = output;
+    const state = await output.open();
+    await output.loopCrackle();
+    this.report(`Crackle: on. ${SOUND_ROUTE[route]} (${state})`);
   }
 
-  /** The listener hears the music: stay here. */
-  heard() {
-    if (this.current !== null) {
-      this.runCount += 1;
-      this.conclude(`HEARD at ${this.current}`);
-      this.current = null;
+  /** @param {string} place One of NEEDLE_PLACE. @param {string} route The crackle's route. */
+  async dropNeedle(place, route) {
+    if (place === NEEDLE_PLACE.SHARED && this.crackle !== null) {
+      await this.crackle.dropNeedle();
+      this.report('Needle drop: through the crackle\'s output');
+      return;
     }
+    const ownRoute = place === NEEDLE_PLACE.SHARED ? route : place;
+    const output = this.makeOutput(ownRoute);
+    const state = await output.open();
+    await output.dropNeedle();
+    this.report(`Needle drop: an output of its own. ${SOUND_ROUTE[ownRoute]} (${state})`);
+    await wait(this.needleOpenMs);
+    await output.close();
+    this.report('Needle drop: its output is closed');
   }
 }
 
@@ -210,12 +262,6 @@ class TvProber {
     this.getAccessToken = getAccessToken;
     this.api = new SpotifyApiClient({ getAccessToken, strict: true });
     this.device = null;
-    this.waker = new MusicWaker({
-      stepMs: settings.wakeStepSeconds * 1000,
-      describe: async () => TvProber.describe(await this.device.currentState()),
-      report,
-      conclude,
-    });
   }
 
   /** @returns {string} What a player state says: playing, paused or loading, and where in the song. */
@@ -261,7 +307,7 @@ class TvProber {
     requestAnimationFrame(tick);
   }
 
-  /** Connect Spotify's player, then try each way of starting the music until one is heard. */
+  /** Connect Spotify's player and start the album. */
   async playAlbum(albumId) {
     this.conclude('Starting Spotify…');
     try {
@@ -270,61 +316,12 @@ class TvProber {
         this.conclude('NO: Spotify\'s player did not start on this TV.');
         return;
       }
-      this.report('Spotify: the player is ready');
-      await this.waker.run(this.wakeSteps(albumId, deviceId));
+      await this.api.playAlbum(albumId, deviceId);
+      this.conclude('Spotify has the album');
     } catch (error) {
       this.report(`Spotify: ${error.message}`);
       this.conclude('NO: Spotify refused. See the log.');
     }
-  }
-
-  /**
-   * The ways to start the music, the plainest first. Starting an album makes Spotify's player wait
-   * for the browser to say the song is ready; playing after a pause does not wait.
-   *
-   * @returns {{name: string, act: Function}[]}
-   */
-  wakeSteps(albumId, deviceId) {
-    const rest = () => wait(this.settings.wakePauseSeconds * 1000);
-    const askSpotify = (action) => this.api.request('PUT', `/me/player/${action}?device_id=${encodeURIComponent(deviceId)}`);
-    return [
-      { name: 'start the album', act: () => this.api.playAlbum(albumId, deviceId) },
-      { name: 'press play', act: () => this.device.resume() },
-      {
-        name: 'pause, then play',
-        act: async () => {
-          await this.device.pause();
-          await rest();
-          await this.device.resume();
-        },
-      },
-      {
-        name: 'pause, then play, from outside as a phone does',
-        act: async () => {
-          await askSpotify('pause');
-          await rest();
-          await askSpotify('play');
-        },
-      },
-      {
-        name: 'show Spotify\'s hidden frame, then start the album',
-        act: async () => {
-          this.showSpotifyFrame();
-          await this.api.playAlbum(albumId, deviceId);
-        },
-      },
-    ];
-  }
-
-  /** Give Spotify's zero-sized frame a size and a place on the screen. */
-  showSpotifyFrame() {
-    const frame = document.querySelector('iframe[src*="sdk.scdn.co"]');
-    if (frame === null) {
-      this.report('Spotify\'s frame was not found');
-      return;
-    }
-    const style = { width: '120px', height: '68px', left: '0', top: '0' };
-    Object.entries(style).forEach(([name, value]) => frame.style.setProperty(name, value, 'important'));
   }
 
   async connect() {
@@ -346,7 +343,7 @@ class TvProber {
     return this.device.connect();
   }
 
-  /** Pause or resume the music, leaving the crackle alone. */
+  /** Pause or resume the music, leaving our sounds alone. */
   async setPaused(isPaused) {
     if (this.device === null) {
       return;
@@ -362,9 +359,13 @@ class CastReceiverPage {
     this.logBox = document.getElementById('log');
     this.verdict = document.getElementById('verdict');
     this.version = settings.pageVersion;
-    this.crackle = new TvCrackle({
-      volumePercent: settings.crackleVolumePercent,
-      musicVolumePercent: settings.musicVolumePercent,
+    this.sounds = new TvSounds({
+      makeOutput: (route) => new SoundOutput({
+        route,
+        soundVolumePercent: settings.crackleVolumePercent,
+        musicVolumePercent: settings.musicVolumePercent,
+      }),
+      needleOpenMs: settings.needleOpenSeconds * 1000,
       report: (line) => this.write(line),
     });
     this.link = new ComputerLink({
@@ -399,9 +400,9 @@ class CastReceiverPage {
     } else if (message.type === CAST_MESSAGE.PAUSE || message.type === CAST_MESSAGE.RESUME) {
       this.prober.setPaused(message.type === CAST_MESSAGE.PAUSE);
     } else if (message.type === CAST_MESSAGE.TOGGLE_CRACKLE) {
-      this.crackle.toggle();
-    } else if (message.type === CAST_MESSAGE.HEARD) {
-      this.prober.waker.heard();
+      this.sounds.toggleCrackle(message.route);
+    } else if (message.type === CAST_MESSAGE.NEEDLE) {
+      this.sounds.dropNeedle(message.place, message.route);
     }
   }
 

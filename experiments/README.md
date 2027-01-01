@@ -99,7 +99,7 @@ send to a TV, and Chrome lets only a few sites cast their own tab from a button,
 have to run Spotify's player. Spotify does not list Chromecasts as supported. The test asks:
 
 1. Does Spotify's player connect and play on a Chromecast?
-2. Does the crackle play along with it?
+2. Can two sounds play at once: two of ours, and one of ours with Spotify's music?
 3. How smoothly does the TV turn a record?
 
 `cast-sender.html` is the computer's page and `cast-receiver.html` the TV's. The computer hands the
@@ -117,14 +117,15 @@ TV Spotify's short-lived access token when the TV asks for it. Settings are in `
    the console's device list. That list wants the Cast serial number, not the one in the TV's
    settings: cast the console's own tab to the TV to see it.)
 3. Open https://wmodes.github.io/vinyl/experiments/cast-sender.html in Chrome, and work down the steps.
-4. Press "I hear the music" the moment you do, try "Crackle on/off", then press "Copy log".
+4. Try the music, the crackle and the needle drops in pairs, then press "Copy log".
 
 ### Results so far (Google TV Streamer, 2026-12-31)
 
-- Spotify's player connects on the TV and takes the album, but starting it from our page is silent.
-  Pausing and playing from a phone brings the music in, if the crackle is off.
+- Spotify's player starts an album from our page within two seconds, if none of our sounds is open.
 - The record turns at 53 frames a second.
-- With the crackle on, the phone does not bring the music in, whether the crackle is an `<audio>`
-  player of its own or goes through `SoundEffects` (Web Audio), as in Vinyl.
-- Next: the TV's page starts with no crackle and no sound mixer, and tries five ways of starting the
-  music (A to E), until "I hear the music" is pressed. Then the crackle is switched on over it.
+- Opening the crackle silences the music, whether as an `<audio>` player or through `SoundEffects`
+  (Web Audio). Spotify's player goes on saying "playing". Closing the crackle does not bring the music
+  back at once; it was back by the time the next song loaded.
+- With the crackle open first, the music does not start.
+- Next: whether two of our own sounds interrupt each other, and whether another route to the speakers
+  (`SOUND_ROUTE` in `cast-shared.js`) lets the crackle and the music play together.

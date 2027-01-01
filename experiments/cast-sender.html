@@ -15,7 +15,8 @@
       a { color: #1db954; }
       button { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em .9em; margin: .2em; cursor: pointer; }
       button:hover { border-color: #1db954; }
-      input { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em; width: 32em; }
+      input, select { background: #2a2a2a; color: #fff; border: 1px solid #555; border-radius: 4px; padding: .4em; }
+      input { width: 32em; }
       #cast { color: #aaa; vertical-align: middle; }
       #cast.active { color: #1db954; }
       #cast svg { display: block; }
@@ -44,15 +45,20 @@
     </button>
     <span id="status" class="note"></span>
 
-    <h2>5. When you hear the music</h2>
-    <p class="note">The TV tries several ways to start it, and shows a letter for each. Press this the moment you hear it.</p>
-    <button id="heard">I hear the music</button>
-
-    <h2>6. Then</h2>
-    <button id="play">Run the test again</button>
+    <h2>5. Music</h2>
+    <button id="play">Start the album</button>
     <button id="pause">Pause</button>
     <button id="resume">Resume</button>
+
+    <h2>6. Crackle (loops)</h2>
+    <select id="route"></select>
     <button id="toggle-crackle">Crackle on/off</button>
+    <p class="note">Turn the crackle off before choosing another way.</p>
+
+    <h2>7. Needle drop (plays once)</h2>
+    <button id="needle-shared">Through the crackle's mixer</button>
+    <button id="needle-mixer">Through a second mixer</button>
+    <button id="needle-player">Through an audio player</button>
 
     <h2>Log</h2>
     <button id="copy-log">Copy log</button>
